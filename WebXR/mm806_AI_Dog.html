@@ -45,7 +45,35 @@
   body.ar #arhint.show { display: block; }
   #btnPlace { display: none; }
   body.ar #btnPlace { display: inline-block; }
+  /* decision window */
+  #brain { position: absolute; right: 10px; top: 200px; width: 340px; max-height: calc(100vh - 330px); overflow: auto; padding: 0 10px 10px; font-size: 12px; color: var(--dim); }
+  #brain.hide { display: none; }
+  #brainHead { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; padding: 8px 0 6px; cursor: move; color: var(--ink); font-weight: 650; font-size: 13px; background: linear-gradient(rgba(18,22,30,.96) 80%, rgba(18,22,30,0)); user-select: none; }
+  #brainHead button { padding: 0 8px; font-size: 14px; }
+  #brainPipe { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin-bottom: 6px; font-size: 11px; }
+  #brainPipe span { padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.07); }
+  #brainPipe span.act { background: var(--acc); color: #1a1206; }
+  #brainStatus { color: var(--ink); background: rgba(255,255,255,.05); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
+  .urow { padding: 3px 4px; border-radius: 6px; margin: 1px 0; }
+  .urow.win { background: rgba(242,179,90,.14); }
+  .urow.gated { opacity: .5; }
+  .utop { display: grid; grid-template-columns: 10px 62px 1fr 36px; gap: 6px; align-items: center; }
+  .utop i { width: 9px; height: 9px; border-radius: 2px; }
+  .un { color: var(--ink); font-weight: 600; }
+  .ubar { height: 7px; background: rgba(255,255,255,.08); border-radius: 3px; overflow: hidden; display: flex; }
+  .ubar b { display: block; height: 100%; }
+  .ubar b.h { background: repeating-linear-gradient(45deg, #fff6 0 3px, #fff2 3px 6px); }
+  .uv { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .ux { font-size: 10.5px; margin-left: 16px; line-height: 1.3; }
+  #brainLead { margin: 6px 0; color: var(--ink); }
+  #brainChart { width: 100%; height: 85px; display: block; border-radius: 6px; background: rgba(0,0,0,.22); }
+  .bsec { color: var(--acc); font-weight: 600; margin: 8px 0 3px; }
+  #brainPerc { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; }
+  #brainPerc b { color: var(--ink); font-weight: 500; }
+  #brainTrans div { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+  #brainTrans b { color: var(--ink); font-weight: 600; }
   @media (max-width: 720px) {
+    #brain { left: 10px; right: 10px; width: auto; top: 10px; max-height: 55vh; }
     #hud { width: auto; right: 10px; padding: 8px 10px; }
     #bars { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
     .bar { grid-template-columns: 62px 1fr; font-size: 11px; }
@@ -64,6 +92,20 @@
     <details id="skills"><summary>Training (learned obedience)</summary><div id="skillbars"></div></details>
   </div>
   <div id="log" class="panel"></div>
+  <div id="brain" class="panel">
+    <div id="brainHead"><span>🧠 How Nova picks her next behaviour</span><button id="brainClose" title="Hide (I)">×</button></div>
+    <div id="brainPipe"></div>
+    <div id="brainStatus"></div>
+    <div class="bsec">Utility of each behaviour (live)</div>
+    <div id="brainRows"></div>
+    <div id="brainLead"></div>
+    <div class="bsec">Utilities over the last 30 s (strip = behaviour actually running)</div>
+    <canvas id="brainChart" width="640" height="170"></canvas>
+    <div class="bsec">Perception inputs</div>
+    <div id="brainPerc"></div>
+    <div class="bsec">Recent transitions</div>
+    <div id="brainTrans"></div>
+  </div>
   <div id="arhint" class="panel">Point at the floor and tap to place Nova</div>
   <div id="bottom">
     <div id="cmds" class="panel">
@@ -82,6 +124,7 @@
       <button id="btnVR" class="primary xrenter" disabled>Enter VR</button>
       <button id="btnAR" class="primary xrenter" disabled>Enter AR</button>
       <button id="btnPlace">Re-place dog</button>
+      <button id="btnBrain" class="on">🧠 Decision</button>
       <button id="btnHelp">?</button>
     </div>
   </div>
@@ -92,7 +135,8 @@
     <ul>
       <li>Drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk, hold <kbd>C</kbd> to crouch (she reads it as an invitation).</li>
       <li>Click or tap the ground to throw the ball there. Press and rub on Nova to pet her.</li>
-      <li>Keys: <kbd>1</kbd> sit, <kbd>2</kbd> down, <kbd>3</kbd> stay, <kbd>4</kbd> come, <kbd>F</kbd> throw, <kbd>R</kbd> drop it, <kbd>B</kbd> speak, <kbd>G</kbd> good dog, <kbd>N</kbd> no.</li>
+      <li>Keys: <kbd>1</kbd> sit, <kbd>2</kbd> down, <kbd>3</kbd> stay, <kbd>4</kbd> come, <kbd>F</kbd> throw, <kbd>R</kbd> drop it, <kbd>B</kbd> speak, <kbd>G</kbd> good dog, <kbd>N</kbd> no, <kbd>I</kbd> show/hide the decision window.</li>
+      <li>The 🧠 Decision window shows each behaviour's utility broken into its terms, the hysteresis bonus that keeps her from dithering, whether a command lock is overriding the AI, and why each transition happened. Drag it by its title bar.</li>
     </ul>
     <h3>VR headset</h3>
     <ul>
@@ -340,6 +384,7 @@ class Dog {
     this.beh = 'idle'; this.bt = 0; this.bs = {}; this.lock = 0; this.selT = 0;
     this.lastCmd = null; this.lastObeyed = null; this.lastDrop = -99; this.petting = false; this.petTime = 0; this.lookTime = 0;
     this.thought = '';
+    this.trans = []; this.why = null; this.lastEval = null; this.lastC = null;
   }
 
   /* --- sound / expression --- */
@@ -390,31 +435,49 @@ class Dog {
         beg: 'asks for attention', zoomies: 'gets the zoomies', cmd_sit: 'sits', cmd_down: 'lies down', cmd_stay: 'stays',
         cmd_come: 'comes to you', speak: 'speaks' };
       if (name !== 'idle') log(`${NAME} ${L[name] || name}`);
+      this.trans.unshift({ t: now, from: this.beh, to: name, why: this.why || 'previous behaviour finished' });
+      if (this.trans.length > 6) this.trans.length = 6;
     }
+    this.why = null;
     this.beh = name; this.bt = 0; this.bs = {}; this.lock = lock; this.selT = .5;
   }
-  scores(c) {
-    const n = this.needs, m = this.mood, T = this.tend;
+  // Utility of every candidate behaviour, with a human-readable breakdown of each term.
+  // total = base + hysteresis (.12 if it is the current behaviour) + noise (uniform 0..0.04)
+  utilities(c, noise = true) {
+    const n = this.needs, m = this.mood, T = this.tend, f = x => x.toFixed(2);
     const fresh = ball.state === 'free' && (now - ball.thrownAt < 8 || ball.vel.length() > .5);
     const far = ball.state === 'free' && ball.pos.distanceTo(c.userGround) > 1.6;
-    const s = {
-      idle: .28,
-      wander: n.curiosity * .75 * n.energy * T.wander,
-      follow: (c.dUser > 2.2 ? n.social * .9 + (c.dUser > 4 ? .25 : 0) : n.social * .25) * T.follow + (c.crouch ? .45 : 0),
-      fetch: ball.state === 'user' ? (n.play * .6 + m.arousal * .3) * n.energy * T.fetch * .8
-           : fresh ? (n.play * .9 + m.arousal * .4 + .15) * Math.max(.25, n.energy) * T.fetch
-           : far ? n.play * n.energy * .4 * T.fetch : 0,
-      rest: Math.pow(1 - n.energy, 2) * 1.7 * T.rest,
-      beg: c.dUser < 3.5 && n.social > .6 ? (n.social - .45) * 1.3 * T.beg : 0,
-      zoomies: m.arousal > .72 && n.energy > .4 ? (m.arousal - .55) * 1.6 * T.zoomies : 0,
-    };
-    if (s[this.beh] !== undefined) s[this.beh] += .12;
-    for (const k in s) s[k] += Math.random() * .04;
-    return s;
+    const tn = k => Math.abs(T[k] - 1) > 1e-3 ? ` × trained ${f(T[k])}` : '';
+    const U = {};
+    const put = (k, v, expr, gate = '') => { U[k] = { base: v, expr, gate }; };
+    put('idle', .28, 'constant baseline 0.28 (fallback when nothing else is pressing)');
+    put('wander', n.curiosity * .75 * n.energy * T.wander, `curiosity ${f(n.curiosity)} × 0.75 × energy ${f(n.energy)}${tn('wander')}`);
+    {
+      const away = c.dUser > 2.2;
+      const v = (away ? n.social * .9 + (c.dUser > 4 ? .25 : 0) : n.social * .25) * T.follow + (c.crouch ? .45 : 0);
+      put('follow', v, (away ? `(wants-you ${f(n.social)} × 0.9${c.dUser > 4 ? ' + 0.25 you are far' : ''})` : `wants-you ${f(n.social)} × 0.25 (you are within 2.2 m)`)
+        + tn('follow') + (c.crouch ? ' + 0.45 you crouched' : ''));
+    }
+    if (ball.state === 'user') put('fetch', (n.play * .6 + m.arousal * .3) * n.energy * T.fetch * .8,
+      `ball in your hand: (play ${f(n.play)}×0.6 + arousal ${f(m.arousal)}×0.3) × energy ${f(n.energy)} × 0.8${tn('fetch')}`);
+    else if (fresh) put('fetch', (n.play * .9 + m.arousal * .4 + .15) * Math.max(.25, n.energy) * T.fetch,
+      `ball just thrown: (play ${f(n.play)}×0.9 + arousal ${f(m.arousal)}×0.4 + 0.15) × max(0.25, energy ${f(n.energy)})${tn('fetch')}`);
+    else if (far) put('fetch', n.play * n.energy * .4 * T.fetch, `ball lying away from you: play ${f(n.play)} × energy ${f(n.energy)} × 0.4${tn('fetch')}`);
+    else put('fetch', 0, '', ball.state === 'dog' ? 'gated: she already has the ball' : 'gated: ball is near you and still, nothing to chase');
+    put('rest', Math.pow(1 - n.energy, 2) * 1.7 * T.rest, `(1 − energy ${f(n.energy)})² × 1.7${tn('rest')}`);
+    if (c.dUser < 3.5 && n.social > .6) put('beg', (n.social - .45) * 1.3 * T.beg, `(wants-you ${f(n.social)} − 0.45) × 1.3${tn('beg')}`);
+    else put('beg', 0, '', `gated: needs you within 3.5 m (${f(c.dUser)} m) and wants-you > 0.60 (${f(n.social)})`);
+    if (m.arousal > .72 && n.energy > .4) put('zoomies', (m.arousal - .55) * 1.6 * T.zoomies, `(arousal ${f(m.arousal)} − 0.55) × 1.6${tn('zoomies')}`);
+    else put('zoomies', 0, '', `gated: needs arousal > 0.72 (${f(m.arousal)}) and energy > 0.40 (${f(n.energy)})`);
+    for (const k in U) {
+      const u = U[k]; u.hyst = k === this.beh ? .12 : 0; u.noise = noise ? Math.random() * .04 : 0;
+      u.total = u.base + u.hyst + u.noise;
+    }
+    return U;
   }
   think(dt, c) {
     const n = this.needs, m = this.mood;
-    this.bt += dt;
+    this.bt += dt; this.lastC = c;
     // drives
     const active = this.speed > .1;
     n.energy = clamp(n.energy - (.004 + this.speed * .011) * dt + (this.pose === 'sleep' ? .06 : this.pose === 'down' ? .02 : 0) * dt, 0, 1);
@@ -447,9 +510,10 @@ class Dog {
     this.selT -= dt;
     if (this.lock <= 0 && this.selT <= 0) {
       this.selT = .4;
-      const s = this.scores(c); let best = this.beh, bv = -1;
-      for (const k in s) if (s[k] > bv) { bv = s[k]; best = k; }
-      if (best !== this.beh) this.setBeh(best);
+      const U = this.utilities(c, true); let best = this.beh, bv = -1, second = -1;
+      for (const k in U) { const v = U[k].total; if (v > bv) { second = bv; bv = v; best = k; } else if (v > second) second = v; }
+      this.lastEval = { t: now, U, best };
+      if (best !== this.beh) { this.why = `utility argmax (${bv.toFixed(2)}, won by ${(bv - second).toFixed(2)})`; this.setBeh(best); }
     }
 
     // defaults, then the active behaviour overrides
@@ -510,7 +574,7 @@ class Dog {
         if (b.phase === 'go') { this.thought = '🥱 tired…'; if (this.moveTo(BED, .55, .05)) { b.phase = 'settle'; b.sT = 0; } }
         else if (b.phase === 'settle') { this.thought = '🥱'; this.pose = 'down'; b.sT += dt; this.look.copy(this.groundAhead(1.2).setY(.15)); if (b.sT > 3) b.phase = 'sleep'; }
         else { this.thought = '💤 zzz'; this.pose = 'sleep'; this.eyeOpen = .05; this.look.copy(this.groundAhead(.8).setY(0));
-          if (n.energy > .95) { log(`${NAME} wakes up refreshed`); this.setBeh('idle'); } }
+          if (n.energy > .95) { log(`${NAME} wakes up refreshed`); this.why = 'energy restored above 95%'; this.setBeh('idle'); } }
         this.lock = b.phase === 'sleep' ? 1 : 0; // keep sleeping unless energy restored or commanded
         break;
       }
@@ -533,7 +597,7 @@ class Dog {
           this.thought = '💨 zoomies!';
           const R = mode === 'ar' ? 1.1 : 1.9; b.ang += dt * 2.6 / R; b.rT += dt;
           this.moveTo(new V3(c.userGround.x + Math.cos(b.ang) * R, 0, c.userGround.z + Math.sin(b.ang) * R), 2.8, 0);
-          if (b.rT > 4.5) { m.arousal -= .35; n.energy -= .06; n.play -= .15; this.setBeh('idle'); }
+          if (b.rT > 4.5) { m.arousal -= .35; n.energy -= .06; n.play -= .15; this.why = 'zoomies burned off arousal'; this.setBeh('idle'); }
         }
         break;
       }
@@ -542,7 +606,7 @@ class Dog {
       case 'cmd_stay': {
         this.thought = '⏳ staying…'; this.pose = 'sit';
         if (c.dUser > 1.5 && Math.random() < (1 - this.skills.stay) * .06 * (.5 + n.social) * dt) {
-          log(`😣 ${NAME} couldn't hold the stay`); this.lastBroken = now; this.setBeh('follow');
+          log(`😣 ${NAME} couldn't hold the stay`); this.lastBroken = now; this.why = `stay broken (chance ∝ 1 − stay skill ${this.skills.stay.toFixed(2)})`; this.setBeh('follow');
         }
         break;
       }
@@ -583,7 +647,7 @@ class Dog {
       if (this.moveTo(c.userGround, 1.8, .62)) { b.phase = 'present'; b.pT = 0; }
     } else if (b.phase === 'present') {
       this.thought = '🎾 here!'; this.faceTo(c.userGround); this.pose = 'sit'; b.pT += dt;
-      if (b.pT > .9) { this.dropBall(); n.play = clamp(n.play - .15, 0, 1); this.mood.arousal = clamp(this.mood.arousal + .1, 0, 1); this.lock = 0; this.setBeh('idle'); }
+      if (b.pT > .9) { this.dropBall(); n.play = clamp(n.play - .15, 0, 1); this.mood.arousal = clamp(this.mood.arousal + .1, 0, 1); this.lock = 0; this.why = 'ball delivered, play need satisfied'; this.setBeh('idle'); }
     }
   }
   dropBall() {
@@ -593,7 +657,7 @@ class Dog {
   onBallThrown() {
     this.mood.arousal = clamp(this.mood.arousal + .25, 0, 1); this.perkT = 1; this.selT = 0;
     if (this.beh === 'cmd_stay' || this.beh === 'cmd_sit' || this.beh === 'cmd_down') {
-      if (Math.random() < (1 - this.skills.stay) * .75) { log(`🎾 ${NAME} breaks the ${this.beh.slice(4)} for the ball!`); this.lastBroken = now; this.setBeh('fetch'); }
+      if (Math.random() < (1 - this.skills.stay) * .75) { log(`🎾 ${NAME} breaks the ${this.beh.slice(4)} for the ball!`); this.lastBroken = now; this.why = 'thrown ball broke the command'; this.setBeh('fetch'); }
       else log(`💪 ${NAME} holds the ${this.beh.slice(4)} despite the ball`);
     }
     if (Math.random() < this.mood.arousal * .5) this.bark(1);
@@ -607,7 +671,7 @@ class Dog {
     if (cmd === 'drop') {
       if (ball.state !== 'dog') { this.headTilt(); return; }
       const p = clamp(this.skills.drop * .8 + this.bond * .2 + .1, .05, .97);
-      if (Math.random() < p) { this.dropBall(); this.lastObeyed = { cmd: 'drop', t: now }; log(`${NAME} drops the ball (p=${pct(p)})`); this.setBeh('idle', 1.5); }
+      if (Math.random() < p) { this.dropBall(); this.lastObeyed = { cmd: 'drop', t: now }; log(`${NAME} drops the ball (p=${pct(p)})`); this.why = `command "drop" obeyed (p=${pct(p)})`; this.setBeh('idle', 1.5); }
       else { log(`😜 ${NAME} won't let go (p=${pct(p)})`); this.headTilt(); }
       return;
     }
@@ -622,7 +686,7 @@ class Dog {
     this.lastCmd = { cmd, t: now }; this.perkT = .8;
     if (Math.random() < p) {
       if (ball.state === 'dog') this.dropBall();
-      this.setBeh(map[cmd], locks[cmd]); this.lastObeyed = { cmd, t: now };
+      this.why = `command "${cmd}" obeyed (p=${pct(p)}), locks AI ${locks[cmd]} s`; this.setBeh(map[cmd], locks[cmd]); this.lastObeyed = { cmd, t: now };
       log(`✅ "${cmd}" obeyed (p=${pct(p)})`);
     } else {
       log(`🤔 "${cmd}" ignored (p=${pct(p)}); try again`); this.headTilt(); this.thought = '🤔 ?';
@@ -647,7 +711,7 @@ class Dog {
     const m = this.mood;
     if (this.beh === 'fetch' && this.bs.phase === 'keepaway') { this.bs.phase = 'return'; const o = this.skills.drop; this.skills.drop = Math.min(.97, o + .04); log(`🧠 keep-away discouraged`); }
     else if (this.tend[this.beh] !== undefined && this.beh !== 'rest') {
-      this.tend[this.beh] = Math.max(.3, this.tend[this.beh] * .8); log(`🧠 "${this.beh}" discouraged (×${this.tend[this.beh].toFixed(2)})`); this.setBeh('idle', 2);
+      this.tend[this.beh] = Math.max(.3, this.tend[this.beh] * .8); log(`🧠 "${this.beh}" discouraged (×${this.tend[this.beh].toFixed(2)})`); this.why = `"no": ${this.beh} weight cut to ×${this.tend[this.beh].toFixed(2)}`; this.setBeh('idle', 2);
     } else if (this.lastBroken && now - this.lastBroken < 6) { log(`🧠 ${NAME} will try harder to stay`); const o = this.skills.stay; this.skills.stay = o + .05 * (1 - o); }
     m.valence = clamp(m.valence - .15, 0, 1); m.arousal = clamp(m.arousal - .2, 0, 1); this.sadT = 3; this.thought = '😔';
   }
@@ -1023,6 +1087,100 @@ function hud() {
   for (const k in dog.skills) $('s_' + k).style.width = pct(dog.skills[k]);
   $('behav').textContent = dog.beh.replace('cmd_', '') + (dog.bs.phase ? ' · ' + dog.bs.phase : '');
   $('thought').textContent = dog.bubbleText;
+  brainUpdate();
+}
+
+/* ---------- decision window: how the next behaviour is generated ---------- */
+const BCOL = { idle: '#9aa3b2', wander: '#7cc4a0', follow: '#5aa9f2', fetch: '#e8d24a', rest: '#9b88f5', beg: '#f28fb3', zoomies: '#f2783a' };
+const CMDCOL = '#eeeeee';
+const HIST_N = 150; // 30 s at 0.2 s per sample
+const bHist = Object.fromEntries(Object.keys(BCOL).map(k => [k, []])); const bActive = [];
+const brain = $('brain');
+const toggleBrain = () => { brain.classList.toggle('hide'); $('btnBrain').classList.toggle('on', !brain.classList.contains('hide')); };
+$('btnBrain').onclick = e => { e.stopPropagation(); toggleBrain(); };
+$('brainClose').onclick = e => { e.stopPropagation(); toggleBrain(); };
+addEventListener('keydown', e => { if (e.code === 'KeyI' && !e.repeat) toggleBrain(); });
+if (innerWidth <= 720) toggleBrain(); // start hidden on phones
+{ // drag by title bar
+  let d = null; const h = $('brainHead');
+  h.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON') return; const r = brain.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top }; h.setPointerCapture(e.pointerId); });
+  h.addEventListener('pointermove', e => { if (!d) return;
+    brain.style.left = clamp(e.clientX - d.dx, 0, innerWidth - 60) + 'px'; brain.style.top = clamp(e.clientY - d.dy, 0, innerHeight - 40) + 'px'; brain.style.right = 'auto'; });
+  h.addEventListener('pointerup', () => { d = null; });
+}
+const yn = b => b ? 'yes' : 'no';
+function brainUpdate() {
+  const c = dog.lastC; if (!c) return;
+  const U = dog.utilities(c, false);
+  const keys = Object.keys(U).sort((a, b) => U[b].total - U[a].total);
+  const top = keys[0], second = keys[1];
+  for (const k in bHist) { bHist[k].push(U[k].total); if (bHist[k].length > HIST_N) bHist[k].shift(); }
+  bActive.push(dog.beh); if (bActive.length > HIST_N) bActive.shift();
+  if (brain.classList.contains('hide')) return;
+
+  // pipeline: which stage is in control right now
+  const locked = dog.lock > 0, isCmd = dog.beh.startsWith('cmd_') || dog.beh === 'speak';
+  const stages = [['perceive', 'Perceive'], ['drives', 'Drives & mood'], ['score', 'Score utilities'], ['argmax', 'Argmax + hysteresis'], ['lock', 'Command / commitment lock'], ['act', 'Act: ' + dog.beh.replace('cmd_', '')]];
+  const actv = new Set(['perceive', 'drives', 'act', locked ? 'lock' : 'score', locked ? 'lock' : 'argmax']);
+  $('brainPipe').innerHTML = stages.map(([k, l]) => `<span class="${actv.has(k) ? 'act' : ''}">${l}</span>`).join('→');
+
+  // status
+  let st;
+  if (!arena.visible) st = 'Waiting to be placed in AR.';
+  else if (locked && isCmd) st = `⛔ Command lock: "${dog.beh.replace('cmd_', '')}" overrides the utility AI for another ${dog.lock.toFixed(1)} s. The scores below are what she would choose once it expires.`;
+  else if (locked && dog.beh === 'rest') st = `💤 Committed to sleep: locked until energy reaches 95% (now ${pct(dog.needs.energy)}), or a command wakes her.`;
+  else if (locked && dog.beh === 'fetch') st = `🎾 Committed to fetch (phase: ${dog.bs.phase}) until the ball is delivered. Scoring is paused.`;
+  else if (locked) st = `🔒 Short lock on "${dog.beh}" for ${dog.lock.toFixed(1)} s, scoring paused.`;
+  else st = `⏱ Utility AI in control. Re-evaluates every 0.4 s (next in ${Math.max(0, dog.selT).toFixed(1)} s): winner = argmax(base + 0.12 if current + noise 0…0.04).`;
+  if (c.pet) st += ' ❤️ Being petted: locomotion frozen, wants-you draining.';
+  $('brainStatus').textContent = st;
+
+  // rows
+  const scale = Math.max(1, U[top].total * 1.05);
+  $('brainRows').innerHTML = keys.map(k => {
+    const u = U[k], cur = k === dog.beh, gated = !!u.gate;
+    const why = gated ? u.gate : u.expr + (u.hyst ? ' <span style="color:var(--acc)">+ 0.12 hysteresis (current)</span>' : '');
+    return `<div class="urow ${k === top ? 'win' : ''} ${gated ? 'gated' : ''}"><div class="utop"><i style="background:${BCOL[k]}"></i>`
+      + `<span class="un">${k}${cur ? ' ●' : ''}</span><span class="ubar"><b style="width:${u.base / scale * 100}%;background:${BCOL[k]}"></b>`
+      + `<b class="h" style="width:${u.hyst / scale * 100}%"></b></span><span class="uv">${u.total.toFixed(2)}</span></div><div class="ux">${why}</div></div>`;
+  }).join('');
+
+  const margin = U[top].total - U[second].total;
+  let lead = `Leader: <b style="color:${BCOL[top]}">${top}</b> by ${margin.toFixed(2)} over ${second}. `;
+  if (isCmd) lead += `Currently obeying a command, which is not scored.`;
+  else if (top === dog.beh) lead += `She keeps doing it.`;
+  else if (locked) lead += `She will switch to it if it still leads when the lock ends.`;
+  else lead += margin < .04 ? `Margin is inside the noise band, the switch is a coin toss.` : `Switch expected at the next evaluation.`;
+  if (dog.lastEval) lead += ` <span style="color:var(--dim)">Last evaluation ${(now - dog.lastEval.t).toFixed(1)} s ago picked ${dog.lastEval.best}.</span>`;
+  $('brainLead').innerHTML = lead;
+
+  // chart
+  const cv = $('brainChart'), g = cv.getContext('2d'), W = cv.width, H = cv.height, strip = 12, ph = H - strip - 6;
+  g.clearRect(0, 0, W, H);
+  let ymax = 1; for (const k in bHist) for (const v of bHist[k]) ymax = Math.max(ymax, v);
+  g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1;
+  for (let y = 0; y <= ymax; y += .5) { const py = 4 + ph - y / ymax * ph; g.beginPath(); g.moveTo(0, py); g.lineTo(W, py); g.stroke(); }
+  const xs = i => i / (HIST_N - 1) * W;
+  for (const k in bHist) {
+    const a = bHist[k]; if (a.length < 2) continue; const off = HIST_N - a.length;
+    g.strokeStyle = BCOL[k]; g.lineWidth = k === dog.beh ? 4 : 2; g.beginPath();
+    a.forEach((v, i) => { const x = xs(i + off), y = 4 + ph - v / ymax * ph; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  }
+  const off = HIST_N - bActive.length;
+  bActive.forEach((b, i) => { g.fillStyle = BCOL[b] || CMDCOL; g.fillRect(xs(i + off), H - strip, W / HIST_N + 1, strip); });
+
+  // perception
+  const bs = ball.state === 'free' ? (now - ball.thrownAt < 8 || ball.vel.length() > .5 ? 'just thrown' : ball.pos.distanceTo(c.userGround) > 1.6 ? 'lying away from you' : 'near you') : ball.state === 'user' ? 'in your hand' : 'in her mouth';
+  $('brainPerc').innerHTML = [
+    ['Distance to you', c.dUser.toFixed(2) + ' m'], ['Your speed', c.userSpeed.toFixed(2) + ' m/s'],
+    ['You look at her', yn(c.looking) + (dog.lookTime > 0 ? ` (${dog.lookTime.toFixed(1)} s)` : '')], ['You crouch', yn(c.crouch)],
+    ['Being petted', yn(c.pet)], ['Ball', bs],
+    ['Arousal', pct(dog.mood.arousal)], ['Curiosity', pct(dog.needs.curiosity)],
+  ].map(([a, b]) => `<div>${a}: <b>${b}</b></div>`).join('');
+
+  // transitions
+  $('brainTrans').innerHTML = dog.trans.length ? dog.trans.map(t =>
+    `<div>${(now - t.t).toFixed(0)} s ago: ${t.from.replace('cmd_', '')} → <b style="color:${BCOL[t.to] || CMDCOL}">${t.to.replace('cmd_', '')}</b><br>${t.why}</div>`).join('') : '<div>none yet</div>';
 }
 
 /* ---------- main loop ---------- */
