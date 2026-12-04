@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Factory Digital Twin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a plant-floor control room: calm, numerate, alarms stand out and nothing else does
+   IDEA: the shift board of a machining line: the hall itself is the picture, every machine wears its live tag
+   PICTURE: the WebXR hall: conveyors, two CNCs, a robot cell, vision QC, packing and an AGV, with stack lights and data tags
+   COLOUR and TYPE: concrete grey, safety yellow walkways, state colours (green run, amber waiting, red down, blue maintenance); Schibsted Grotesk
+   LAYOUT: hall left two thirds, twin controls right; below, OEE and line KPIs, the station table, throughput and the alarm log */
+:root{color-scheme:light dark;--bg:light-dark(#e6e4e0,#161615);--panel:light-dark(#fff,#20201e);--ink:light-dark(#151515,#eeece8);--mute:light-dark(#5c5a56,#a6a39d);--rule:light-dark(#d1cec8,#373531);--acc:light-dark(#1f5fbf,#7aa7ff);--run:light-dark(#1f8a4c,#4fd08a);--wait:light-dark(#b07a00,#f2b544);--down:light-dark(#c8321e,#ff6b55);--mnt:light-dark(#2d62c8,#7aa7ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:700;font-size:clamp(30px,4vw,46px);line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:0 0 10px}
+.lede{color:var(--mute);max-width:74ch;margin:8px 0 0}
+.lab{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:20px}
+.view{position:relative;min-height:380px;aspect-ratio:16/10;background:#2a2a29;border-radius:6px;overflow:hidden;touch-action:none}
+.view canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;outline:none}
+.hint{position:absolute;left:10px;bottom:10px;background:rgb(20 20 20/.8);color:#fff;font-size:13px;padding:5px 9px;border-radius:4px;pointer-events:none}
+.clock{position:absolute;right:10px;top:10px;background:rgb(20 20 20/.8);color:#fff;font-size:14px;padding:5px 9px;border-radius:4px;font-variant-numeric:tabular-nums;pointer-events:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#fff}
+aside{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;max-height:min(100vh,980px);overflow:auto}
+aside h3{font-size:13px;font-weight:500;color:var(--mute);margin:6px 0 0;border-top:1px solid var(--rule);padding-top:8px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center}
+.ctl span{font-size:14px}.ctl output{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+.ctl input,.ctl select{grid-column:1/-1}
+input[type=range]{width:100%;min-height:30px;accent-color:var(--acc)}
+select{font:16px "Schibsted Grotesk",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:8px;min-height:44px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 15px "Schibsted Grotesk",sans-serif;min-height:44px;padding:0 13px;border-radius:4px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.sel{border:1px solid var(--rule);border-radius:4px;padding:10px;background:var(--bg)}
+.sel b{font-size:17px}.small{font-size:13px;color:var(--mute)}
+#xrst{font-size:13px;color:var(--mute)}
+.kpis{display:grid;grid-template-columns:1.3fr repeat(4,minmax(0,1fr));gap:22px;align-items:start}
+.kpi{border-top:2px solid var(--ink);padding-top:8px}.kpi span{font-size:13px;color:var(--mute)}
+.kpi b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi.big b{font-size:clamp(40px,5vw,56px)}.kpi p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.apq{display:grid;gap:4px;margin-top:8px;font-size:14px}.apq div{display:grid;grid-template-columns:7em minmax(0,1fr) 3.2em;gap:8px;align-items:center}
+.apq i{display:block;height:10px;border-radius:2px;background:var(--acc)}.apq .t{background:var(--rule);border-radius:2px}.apq em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;margin-top:30px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.on td{background:light-dark(#eef3fc,#1d2533)}tbody tr{cursor:pointer}
+.st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.st::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+.run{color:var(--run)}.idle,.blocked{color:var(--wait)}.down{color:var(--down)}.maint{color:var(--mnt)}
+.warn{color:var(--wait);font-weight:500}.alarm{color:var(--down);font-weight:700}
+.fig{position:relative;height:200px;margin-top:6px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+#log{list-style:none;margin:0;padding:0;font-size:14px;max-height:240px;overflow:auto}
+#log li{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--rule)}#log time{color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
+.fc{margin-top:10px;font-size:14px}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.lab,.grid2{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.big{grid-column:1/-1}aside{max-height:none}}
+@media(max-width:600px){.view{aspect-ratio:4/3;min-height:300px}.kpis{grid-template-columns:minmax(0,1fr)}table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1>Digital twin of a machining line, running live</h1>
+<p class="lede">Six stations, three conveyors' worth of buffers, an AGV and every sensor the shift supervisor cares about. Walk the hall in VR or on desktop, point at a machine to read its tag, and run the twin eight hours ahead to see what the shift will deliver.</p>
+<div class="lab">
+ <div class="view" id="view"><div class="load" id="load">Starting the twin…</div><div class="hint" id="hint">Drag to look · WASD to walk · click a machine for its data</div><div class="clock" id="clock">–</div></div>
+ <aside aria-label="Twin controls">
+  <div class="row"><button class="pri" id="bRun">Pause</button><label class="ctl" style="flex:1 1 120px"><span>Simulation speed</span><select id="speed"><option value="1">1× real time</option><option value="10">10×</option><option value="30" selected>30×</option><option value="60">60×</option><option value="120">120×</option></select></label></div>
+  <label class="ctl"><span>Conveyor speed</span><output id="oConv"></output><input type="range" id="conv" min="0.1" max="0.6" step="0.01" value="0.25"></label>
+  <label class="ctl"><span>Buffer per conveyor</span><output id="oBuf"></output><input type="range" id="buf" min="1" max="10" step="1" value="5"></label>
+  <label class="ctl"><span>Infeed rate</span><output id="oIn"></output><input type="range" id="infeed" min="60" max="200" step="5" value="140"></label>
+  <label class="ctl"><span>Floor overlay</span><select id="ovl"><option value="none">None</option><option value="util" selected>Utilisation</option><option value="temp">Temperature</option><option value="wip">Work in progress on conveyors</option></select></label>
+  <h3>Selected machine</h3>
+  <div class="sel" id="selBox"><b id="sName">–</b><div class="small" id="sInfo">Click a machine in the hall or a row in the table.</div></div>
+  <label class="ctl"><span>Cycle time</span><output id="oCt"></output><input type="range" id="ct" min="4" max="60" step="1" value="30"></label>
+  <div class="row"><button id="bMaint">Schedule maintenance</button><button id="bFault">Inject fault</button></div>
+  <h3>Predict</h3>
+  <button id="bFc">Run the twin forward 8 hours</button>
+  <div class="fc small" id="fc">Forks the current state and simulates the next 8 hours five times with different random failures.</div>
+  <div class="row" style="margin-top:4px"><button id="bVR">Enter VR</button><button id="bReset">Restart shift</button></div>
+  <div id="xrst">Checking for a headset…</div>
+ </aside>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+ <div class="kpis">
+  <div class="kpi big"><span>OEE this shift</span><b id="kOee">–</b><div class="apq" id="apq"></div></div>
+  <div class="kpi"><span>Throughput</span><b id="kTp">–</b><p>parts per hour, last 30 min</p></div>
+  <div class="kpi"><span>Good · scrap</span><b id="kGood">–</b><p id="pScrap"></p></div>
+  <div class="kpi"><span>Bottleneck</span><b id="kBn" style="font-size:24px;white-space:normal">–</b><p id="pBn"></p></div>
+  <div class="kpi"><span>Energy</span><b id="kE">–</b><p id="pE"></p></div>
+ </div>
+ <div class="grid2">
+  <div>
+   <h2>Stations</h2>
+   <div class="scroll"><table id="tSt"><thead><tr><th>Station</th><th>State</th><th class="n">Utilisation</th><th class="n">Vibration</th><th class="n">Temp</th><th class="n">Time to alarm</th><th class="n">Cycle</th></tr></thead><tbody></tbody></table></div>
+   <p class="small">Vibration is RMS velocity in mm/s with ISO 10816 zones: above 4.5 is a warning, above 7.1 an alarm. Time to alarm extrapolates each machine's wear trend at its current load.</p>
+  </div>
+  <div>
+   <h2>Throughput</h2>
+   <div class="fig"><svg id="chart"></svg></div>
+   <h2 style="margin-top:20px">Events</h2>
+   <ul id="log"></ul>
+  </div>
+ </div>
+ <p class="small" style="margin-top:24px">The plant here is simulated: a discrete-event model runs in your browser and stands in for the shop floor. In a production twin the same views would be fed by the line's PLCs and sensors (for example over OPC UA or MQTT), and the forecast would start from that live state.</p>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const view=$('#view');
+if(!window.THREE){$('#load').textContent='The 3D library did not load. Check the connection and reload.'}
+else{
+$('#load').remove();
+const now=()=>performance.now();
+/* ================= simulation model (plain data, no 3D) ================= */
+const DEF=[
+ {id:'src',name:'Infeed',x:-10.6,hw:.8,ct:25.7,kind:'src',kw:[.2,.6],wr:0,w0:0},
+ {id:'cncA',name:'CNC mill A',x:-6.2,hw:1.05,ct:24,kind:'cnc',kw:[2.2,11],wr:1.5e-5,w0:.38},
+ {id:'robot',name:'Robot cell',x:-2.2,hw:.75,ct:9,kind:'robot',kw:[.4,3.2],wr:6e-6,w0:.22},
+ {id:'cncB',name:'CNC lathe B',x:1.9,hw:1.05,ct:27,kind:'cnc',kw:[2.4,13],wr:2.5e-5,w0:.6},
+ {id:'vision',name:'Vision QC',x:5.4,hw:.65,ct:6,kind:'vision',kw:[.3,.9],wr:2e-6,w0:.1},
+ {id:'pack',name:'Packing',x:8.7,hw:.9,ct:11,kind:'pack',kw:[.5,2.6],wr:8e-6,w0:.15}];
+const VIB_AL=7.1,VIB_W=4.5,W_AL=Math.pow((VIB_AL-1)/8.5,1/1.8);
+function rngFrom(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function newSim(){const S={t:0,pid:0,conv:.25,buf:5,ev:[],good:0,scrap:0,inspected:0,packed:0,boxes:0,pallet:0,agv:{state:'dock',t:0},downT:0,kwh:0,hist:[],packTimes:[],failures:0,
+ st:DEF.map(d=>({...d,ct0:d.ct,state:'idle',prog:0,part:null,wear:d.w0,temp:26,vib:.3,until:0,tRun:0,tDown:0,tBlk:0,tIdle:0,tMaint:0,kwh:0,vh:[],th:[],flagW:false,flagA:false,cnt:0})),cv:[]};
+ for(let i=0;i<DEF.length-1;i++){const a=DEF[i],b=DEF[i+1];S.cv.push({x0:a.x+a.hw,x1:b.x-b.hw,parts:[]})}return S}
+const SP=.34;
+function cvCap(S,c){return Math.max(1,Math.min(S.buf,Math.floor((c.x1-c.x0)/SP)))}
+function cvAccept(S,c){if(c.parts.length>=cvCap(S,c))return false;const l=c.parts[c.parts.length-1];return!l||l.pos>SP}
+function cvHead(c){const p=c.parts[0];return p&&p.pos>=c.x1-c.x0-1e-3?p:null}
+function log(S,type,msg){S.ev.push({t:S.t,type,msg});if(S.ev.length>200)S.ev.shift()}
+function step(S,dt,R,live){S.t+=dt;
+ for(const c of S.cv){const L=c.x1-c.x0;let lim=L;for(const p of c.parts){p.pos=Math.min(p.pos+S.conv*dt,lim);lim=p.pos-SP}}
+ let anyDown=false;
+ S.st.forEach((s,i)=>{const inC=S.cv[i-1],outC=S.cv[i];
+  if(s.state==='down'||s.state==='maint'){anyDown=true;if(s.state==='down')s.tDown+=dt;else s.tMaint+=dt;
+   if(S.t>=s.until){const was=s.state;if(s.pending){s.pending=false;s.prog=0}s.state=s.part?(s.prog>=s.ct?'blocked':'run'):'idle';s.wear=was==='maint'?.04:Math.max(.12,s.wear*.35);s.flagW=s.flagA=false;log(S,'ok',`${s.name} back in service after ${was==='maint'?'maintenance':'repair'}`)}}
+  else{
+   if(s.state==='idle'){if(s.kind==='src'){s.part={id:++S.pid,def:false};s.state='run';s.prog=0}else if(s.kind==='robot'&&inC&&cvHead(inC)){s.pending=true;s.state='run';s.prog=0}else if(inC&&cvHead(inC)){s.part=inC.parts.shift().part;s.state='run';s.prog=0}}
+   if(s.state==='run'){const slow=1+.25*s.wear*s.wear;s.prog+=dt/slow;if(s.pending&&s.prog>=s.ct*.36){s.part=inC.parts.shift().part;s.pending=false}s.tRun+=dt;s.wear+=dt*s.wr*(.6+.8*R());
+    const haz=s.kind==='src'?0:2e-7*Math.exp(10*(s.wear-.2))*dt;
+    if(R()<haz){s.state='down';s.until=S.t+(500+R()*900);S.failures++;log(S,'alarm',`${s.name} stopped: ${s.kind==='cnc'?'spindle fault':s.kind==='robot'?'gripper fault':'drive fault'}`);return}
+    if(s.prog>=s.ct){s.cnt++;if(s.kind==='cnc'&&R()<.006+.1*s.wear*s.wear)s.part.def=true;
+     if(s.kind==='vision'){S.inspected++;if(s.part.def){S.scrap++;s.part=null;s.state='idle';return}S.good++}
+     if(s.kind==='pack'){S.packed++;S.packTimes.push(S.t);s.part=null;S.boxes++;if(S.boxes>=6){S.boxes=0;S.pallet++}s.state='idle';return}
+     s.state='blocked'}}
+   if(s.state==='blocked'){if(s.kind==='pack'){}
+    else if(outC&&cvAccept(S,outC)){outC.parts.push({pos:0,part:s.part});s.part=null;s.state='idle'}else s.tBlk+=dt}
+   if(s.state==='idle')s.tIdle+=dt;
+   if(s.kind==='pack'&&S.pallet>=8&&s.state==='idle'){s.state='idle'}}
+  /* sensors */
+  const run=s.state==='run';const vt=run?1+8.5*Math.pow(s.wear,1.8):.3;s.vib+=(vt-s.vib)*Math.min(1,dt/4)+(run?(R()-.5)*.12:0);
+  const tt=24+(run?(s.kind==='cnc'?20:8):3)+24*s.wear*(run?1:.3);s.temp+=(tt-s.temp)*Math.min(1,dt/300);
+  const kw=s.state==='down'||s.state==='maint'?s.kw[0]*.4:run?s.kw[1]:s.kw[0];s.kwh+=kw*dt/3600;S.kwh+=kw*dt/3600;
+  if(s.kind!=='src'){if(s.vib>VIB_AL&&!s.flagA&&run){s.flagA=true;log(S,'alarm',`${s.name} vibration ${s.vib.toFixed(1)} mm/s above alarm limit`)}
+   else if(s.vib>VIB_W&&!s.flagW&&run){s.flagW=true;log(S,'warn',`${s.name} vibration ${s.vib.toFixed(1)} mm/s in warning zone`)}}});
+ /* pallet logistics: packing waits while a full pallet is swapped by the AGV */
+ const pk=S.st[5];if(S.pallet>=8&&S.agv.state==='dock'){S.agv={state:'go',t:0};log(S,'ok','Pallet full: AGV dispatched')}
+ if(S.agv.state!=='dock'){S.agv.t+=dt;if(S.agv.t>=90){S.agv={state:'dock',t:0};S.pallet=0}}
+ if(S.pallet>=8&&pk.state==='idle'){pk.tBlk+=dt;pk.tIdle-=dt}
+ if(anyDown)S.downT+=dt;
+ if(live&&Math.floor(S.t/10)!==Math.floor((S.t-dt)/10)){for(const s of S.st){s.vh.push(s.vib);s.th.push(s.temp);if(s.vh.length>180){s.vh.shift();s.th.shift()}}}
+ if(Math.floor(S.t/60)!==Math.floor((S.t-dt)/60)){S.hist.push({t:S.t,tp:tput(S)});if(S.hist.length>480)S.hist.shift()}
+ while(S.packTimes.length&&S.packTimes[0]<S.t-1800)S.packTimes.shift()}
+/* packing pulls from conveyor only when the pallet has room */
+const _step=step;
+function tput(S){return S.packTimes.length*3600/Math.min(1800,Math.max(60,S.t))}
+function kpis(S){const el=Math.max(1,S.t),A=1-S.downT/el;const ideal=Math.max(...S.st.filter(s=>s.kind!=='src').map(s=>s.ct0));
+ const P=Math.min(1,(S.inspected*ideal)/Math.max(1,el-S.downT)),Q=S.inspected?S.good/S.inspected:1;return{A,P,Q,OEE:A*P*Q}}
+function bottleneck(S){let b=null,bv=-1;for(const s of S.st){if(s.kind==='src')continue;const v=(s.tRun+s.tDown+s.tMaint)/Math.max(1,S.t);if(v>bv){bv=v;b=s}}return{b,bv}}
+function rul(S,s){if(s.kind==='src'||!s.wr)return Infinity;const util=Math.max(.15,s.tRun/Math.max(60,S.t));return Math.max(0,(W_AL-s.wear)/(s.wr*util))/3600}
+function runStep(S,dt,R,live){const pk=S.st[5];const hold=S.pallet>=8&&pk.state==='idle';if(hold){pk.state='hold'}_step(S,dt,R,live);if(pk.state==='hold')pk.state='idle'}
+/* ================= live twin ================= */
+let SIM=newSim();const liveR=Math.random;
+for(let k=0;k<2400;k++)runStep(SIM,.5,liveR,true);
+function resetCounters(S){S.t=0;S.good=S.scrap=S.inspected=S.packed=0;S.downT=0;S.kwh=0;S.hist=[];S.packTimes=[];S.failures=0;S.ev=[];for(const s of S.st){s.tRun=s.tDown=s.tBlk=s.tIdle=s.tMaint=0;s.kwh=0;s.cnt=0}}
+resetCounters(SIM);log(SIM,'ok','Shift started');
+/* ================= 3D hall ================= */
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.xr.enabled=true;view.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x2b2c2e);scene.fog=new THREE.Fog(0x2b2c2e,22,45);
+const user=new THREE.Group();user.position.set(-.5,0,5.6);scene.add(user);
+const camera=new THREE.PerspectiveCamera(70,1.6,.05,100);camera.rotation.order='YXZ';camera.position.set(0,1.65,0);user.add(camera);
+let yaw=0,pitch=-.12;
+scene.add(new THREE.HemisphereLight(0xffffff,0x55524c,.75));const sun=new THREE.DirectionalLight(0xffffff,.65);sun.position.set(4,12,6);scene.add(sun);
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7,metalness:.1},o));
+const box=(w,h,d,mat,x,y,z,parent=scene)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m};
+const cyl=(rt,rb,h,mat,x,y,z,parent=scene,seg=24)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);m.position.set(x,y,z);parent.add(m);return m};
+/* floor with walkway markings */
+const fc=document.createElement('canvas');fc.width=fc.height=1024;{const x=fc.getContext('2d');x.fillStyle='#8d8b86';x.fillRect(0,0,1024,1024);
+ for(let i=0;i<4000;i++){x.fillStyle=`rgba(${Math.random()<.5?0:255},${Math.random()<.5?0:255},${Math.random()<.5?0:255},.025)`;x.fillRect(Math.random()*1024,Math.random()*1024,3,3)}
+ x.strokeStyle='rgba(0,0,0,.18)';x.lineWidth=2;for(let i=0;i<=1024;i+=64){x.beginPath();x.moveTo(i,0);x.lineTo(i,1024);x.moveTo(0,i);x.lineTo(1024,i);x.stroke()}}
+const ftex=new THREE.CanvasTexture(fc);ftex.wrapS=ftex.wrapT=THREE.RepeatWrapping;ftex.repeat.set(2,1.2);ftex.anisotropy=8;
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(32,19),M(0xffffff,{map:ftex,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.set(1,0,0);scene.add(floor);
+const yel=new THREE.MeshBasicMaterial({color:0xf2c230});
+for(const z of[-2.3,2.3])box(26,.01,.1,yel,0,.006,z);for(const z of[4.6])box(26,.01,.1,yel,0,.006,z);
+const wallM=M(0x5f6366,{roughness:.95});box(32,8,.2,wallM,1,4,-9.5);box(.2,8,19,wallM,-15,4,0);box(.2,8,19,wallM,17,4,0);
+for(let x=-13;x<=15;x+=4){box(.25,8,.25,M(0x3c4a5c),x,4,-9.3);box(.15,.4,19,M(0x3c4a5c),x,7.8,0)}
+const lamp=new THREE.MeshBasicMaterial({color:0xfff6dd});for(let x=-12;x<=14;x+=4)for(const z of[-4,2])box(1.6,.08,.3,lamp,x,7.5,z);
+/* conveyors */
+const beltC=document.createElement('canvas');beltC.width=256;beltC.height=32;{const x=beltC.getContext('2d');x.fillStyle='#262626';x.fillRect(0,0,256,32);x.fillStyle='#333';for(let i=0;i<256;i+=16)x.fillRect(i,0,6,32)}
+const beltT=new THREE.CanvasTexture(beltC);beltT.wrapS=THREE.RepeatWrapping;
+const frameM=M(0x6d7b88,{metalness:.5,roughness:.4});
+SIM.cv.forEach(c=>{const L=c.x1-c.x0,cx=(c.x0+c.x1)/2;box(L,.08,.62,frameM,cx,.86,0);const t=beltT.clone();t.needsUpdate=true;t.repeat.set(L*3,1);
+ const b=new THREE.Mesh(new THREE.PlaneGeometry(L,.5),new THREE.MeshStandardMaterial({map:t,roughness:.8}));b.rotation.x=-Math.PI/2;b.position.set(cx,.902,0);scene.add(b);c.tex=t;
+ for(let x=c.x0+.2;x<c.x1;x+=1.2)for(const z of[-.25,.25])box(.06,.86,.06,frameM,x,.43,z);box(L,.05,.04,M(0xf2c230),cx,.93,.31);box(L,.05,.04,M(0xf2c230),cx,.93,-.31)});
+/* stations */
+const ST3=[];const pick=[];
+const stateCol={run:0x2fd16f,idle:0xf2b544,blocked:0xf2b544,down:0xff3b2a,maint:0x3f7cff};
+function stackLight(x,y,z,parent){const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);cyl(.012,.012,.25,M(0x888888),0,.12,0,g);
+ const L={};[['g',0x2fd16f,.27],['a',0xf2b544,.36],['r',0xff3b2a,.45],['b',0x3f7cff,.54]].forEach(([k,c,h])=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.085,18),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.05,transparent:true,opacity:.85}));m.position.y=h;g.add(m);L[k]=m});return L}
+function label(w,h){const c=document.createElement('canvas');c.width=Math.round(w*500);c.height=Math.round(h*500);const ctx=c.getContext('2d');const t=new THREE.CanvasTexture(c);t.anisotropy=4;
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));m.userData={ctx,c,t};return m}
+DEF.forEach((d,i)=>{const g=new THREE.Group();g.position.set(d.x,0,0);scene.add(g);const o={g,d};
+ if(d.kind==='src'){box(1.4,.9,1.2,M(0x4b5a68),0,.45,-.1,g);box(1.2,.5,1,M(0x9aa4ad,{metalness:.6,roughness:.3}),-.05,1.15,-.1,g);for(let k=0;k<5;k++)cyl(.06,.06,.32,M(0xb8c2cc,{metalness:.8,roughness:.3}),-.35+k*.16,1.56,-.2,g,14).rotation.z=Math.PI/2}
+ if(d.kind==='cnc'){box(2.1,.5,1.7,M(0x384350),0,.25,-.15,g);const enc=box(2.1,1.7,1.7,M(0xe7e9ea,{roughness:.5}),0,1.35,-.15,g);
+  const win=box(1.1,.75,.02,new THREE.MeshStandardMaterial({color:0x99c2d8,transparent:true,opacity:.35,roughness:.1}),-.2,1.35,.71,g);
+  enc.material.transparent=true;enc.material.opacity=.92;
+  box(.4,.65,.12,M(0x22272d),.78,1.4,.72,g);const scr=box(.3,.22,.01,new THREE.MeshBasicMaterial({color:0x2a8cff}),.78,1.55,.785,g);o.screen=scr;
+  o.spindle=cyl(.06,.06,.4,M(0xb0b8c0,{metalness:.9,roughness:.2}),-.2,1.55,.1,g,16);o.fixture=box(.4,.08,.4,M(0x555555),-.2,1.05,.1,g);
+  box(2.1,.08,1.72,M(0x2d62c8),0,2.24,-.15,g);o.L=stackLight(.95,2.28,.55,g)}
+ if(d.kind==='robot'){cyl(.35,.4,.5,M(0x3a3a3a),0,.25,-1.0,g);const yawG=new THREE.Group();yawG.position.set(0,.5,-1.0);g.add(yawG);
+  cyl(.22,.25,.25,M(0xf28c28),0,.12,0,yawG);const sh=new THREE.Group();sh.position.y=.28;yawG.add(sh);const a1=box(.16,.75,.16,M(0xf28c28),0,.375,0,sh);
+  const el=new THREE.Group();el.position.y=.75;sh.add(el);box(.13,.7,.13,M(0xf28c28),0,.35,0,el);const wr=new THREE.Group();wr.position.y=.7;el.add(wr);box(.18,.05,.12,M(0x333333),0,.02,0,wr);for(const fx of[-.11,.11])box(.02,.08,.06,M(0x555555),fx,.08,0,wr);
+  o.arm={yawG,sh,el,wr};box(2.2,.02,2.4,M(0xf2c230),0,.005,-.6,g).material=new THREE.MeshBasicMaterial({color:0x6a5a2a});
+  for(const[x,z]of[[-1.1,-1.8],[1.1,-1.8],[-1.1,.6],[1.1,.6]])cyl(.03,.03,1.4,M(0xf2c230),x,.7,z,g,8);
+  for(const z of[-1.8,.6])box(2.2,.04,.04,M(0xf2c230),0,1.3,z,g);for(const x of[-1.1,1.1])box(.04,.04,2.4,M(0xf2c230),x,1.3,-.6,g);
+  box(.5,1.1,.4,M(0x2c3540),.85,.55,-1.5,g);o.L=stackLight(.85,1.1,-1.5,g)}
+ if(d.kind==='vision'){for(const x of[-.55,.55])box(.08,1.7,.08,frameM,x,.85,0,g);box(1.2,.1,.1,frameM,0,1.7,0,g);box(1.3,.08,.62,frameM,0,.86,0,g);
+  const b=new THREE.Mesh(new THREE.PlaneGeometry(1.3,.5),new THREE.MeshStandardMaterial({color:0x262626}));b.rotation.x=-Math.PI/2;b.position.set(0,.902,0);g.add(b);
+  box(.18,.14,.2,M(0x222222),0,1.56,0,g);o.ring=new THREE.Mesh(new THREE.TorusGeometry(.14,.025,10,32),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0}));o.ring.rotation.x=Math.PI/2;o.ring.position.set(0,1.45,0);g.add(o.ring);
+  o.reject=box(.5,.45,.5,M(0xb22a1e),0,.22,-.75,g);o.L=stackLight(.55,1.75,0,g)}
+ if(d.kind==='pack'){box(1.8,1.6,1.4,M(0x4f6b4a),0,.8,-.1,g);box(.8,.5,.02,M(0x1b1b1b),0,1.0,.61,g);o.L=stackLight(.8,1.6,.45,g);
+  o.palletG=new THREE.Group();o.palletG.position.set(1.85,0,0);g.add(o.palletG);box(1.0,.12,1.0,M(0x9c7a4f),0,.06,0,o.palletG);o.boxes=[];
+  for(let k=0;k<8;k++){const bx=box(.44,.3,.44,M(0xc49a5e),(k%2-.5)*.46,.27+Math.floor(k/4)*.31,((Math.floor(k/2)%2)-.5)*.46,o.palletG);bx.visible=false;o.boxes.push(bx)}}
+ if(d.kind==='src')o.L=stackLight(.6,.9,.4,g);
+ const hit=new THREE.Mesh(new THREE.BoxGeometry(d.hw*2+.3,2.6,2.4),new THREE.MeshBasicMaterial({visible:false}));hit.position.set(0,1.3,d.kind==='robot'?-.6:-.1);hit.userData.idx=i;g.add(hit);pick.push(hit);
+ const tag=label(1.5,.5);tag.scale.setScalar(1.35);tag.position.set(0,d.kind==='cnc'?3.05:2.6,0);g.add(tag);o.tag=tag;
+ const pad=new THREE.Mesh(new THREE.CircleGeometry(1.35,48),new THREE.MeshBasicMaterial({color:0x00ff00,transparent:true,opacity:.35,depthWrite:false}));pad.rotation.x=-Math.PI/2;pad.position.y=.01;g.add(pad);o.pad=pad;
+ ST3.push(o)});
+const wipPads=SIM.cv.map(c=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(c.x1-c.x0,1.2),new THREE.MeshBasicMaterial({color:0x00ff00,transparent:true,opacity:.35,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set((c.x0+c.x1)/2,.012,0);scene.add(m);return m});
+/* AGV and rack */
+const agv=new THREE.Group();scene.add(agv);box(1.1,.3,.8,M(0xf2c230),0,.2,0,agv);box(.9,.05,.7,M(0x333333),0,.37,0,agv);cyl(.04,.04,.25,M(0x333333),.45,.5,.3,agv);
+const agvBeacon=new THREE.Mesh(new THREE.SphereGeometry(.05,12,8),new THREE.MeshBasicMaterial({color:0xff8a00}));agvBeacon.position.set(.45,.65,.3);agv.add(agvBeacon);
+const agvLoad=new THREE.Group();agv.add(agvLoad);box(1.0,.12,1.0,M(0x9c7a4f),0,.45,0,agvLoad);box(.9,.6,.9,M(0xc49a5e),0,.81,0,agvLoad);agvLoad.visible=false;
+for(let k=0;k<3;k++){box(.08,3,.08,frameM,12.5,1.5,-6-k*1.2);box(.08,3,.08,frameM,14.5,1.5,-6-k*1.2)}for(const y of[.1,1.1,2.1])box(2.1,.06,2.6,M(0x2d62c8),13.5,y,-7.2);
+const DOCK=new THREE.Vector3(13,0,3),PAL=new THREE.Vector3(DEF[5].x+1.85,0,1.2),RACK=new THREE.Vector3(13.5,0,-4.6);
+/* parts */
+const partGeo=new THREE.CylinderGeometry(.09,.09,.12,20),partM=M(0xb8c2cc,{metalness:.85,roughness:.25}),defM=M(0xb8c2cc,{metalness:.85,roughness:.25});
+const pool=[];function partMesh(k){if(!pool[k]){const m=new THREE.Mesh(partGeo,partM);scene.add(m);pool[k]=m}return pool[k]}
+/* detail board for the selected machine */
+const board=label(2.0,1.15);scene.add(board);board.visible=false;
+let selIdx=3;
+/* ================= sync 3D from the sim ================= */
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const stTxt={run:'Running',idle:'Waiting for parts',blocked:'Blocked downstream',down:'Down',maint:'Maintenance'};
+function shortState(s){if(s.kind==='src'&&s.state==='blocked')return'Waiting for space';if(s.kind==='pack'&&s.state==='idle'&&SIM.pallet>=8)return'Waiting for AGV';return stTxt[s.state]}
+function drawTag(o,s,sel){const{ctx,c,t}=o.tag.userData;const W=c.width,H=c.height;ctx.clearRect(0,0,W,H);
+ ctx.fillStyle=sel?'rgba(31,95,191,.92)':'rgba(18,18,18,.82)';ctx.beginPath();ctx.roundRect?ctx.roundRect(0,0,W,H,18):ctx.rect(0,0,W,H);ctx.fill();
+ const col='#'+stateCol[s.state].toString(16).padStart(6,'0');ctx.fillStyle=col;ctx.beginPath();ctx.arc(34,48,14,0,7);ctx.fill();
+ ctx.fillStyle='#fff';ctx.font='700 40px "Schibsted Grotesk",sans-serif';ctx.fillText(s.name,60,62);
+ ctx.font='28px "Schibsted Grotesk",sans-serif';ctx.fillStyle='#d8d8d8';ctx.fillText(shortState(s),24,118);
+ if(s.kind!=='src'){const vc=s.vib>VIB_AL?'#ff6b55':s.vib>VIB_W?'#f2b544':'#bfe8cf';ctx.fillStyle=vc;ctx.fillText(`${s.vib.toFixed(1)} mm/s`,24,170);ctx.fillStyle='#d8d8d8';ctx.fillText(`${s.temp.toFixed(0)} °C · ${s.ct.toFixed(0)} s`,220,170)}
+ else{ctx.fillText(`${fmt(3600/s.ct)} parts/h`,24,170)}t.needsUpdate=true}
+function drawBoard(s){const{ctx,c,t}=board.userData;const W=c.width,H=c.height;ctx.clearRect(0,0,W,H);ctx.fillStyle='rgba(16,18,22,.93)';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#fff';ctx.font='700 46px "Schibsted Grotesk",sans-serif';ctx.fillText(s.name,30,62);ctx.font='28px "Schibsted Grotesk",sans-serif';ctx.fillStyle='#bbb';
+ const u=(s.tRun+s.tDown+s.tMaint)/Math.max(1,SIM.t);const r=rul(SIM,s);
+ ctx.fillText(`${shortState(s)} · utilisation ${Math.round(u*100)}% · ${s.cnt} cycles · ${s.kwh.toFixed(1)} kWh`,30,108);
+ ctx.fillText(s.kind==='src'?'':`wear ${Math.round(s.wear*100)}% · time to vibration alarm ${r===Infinity?'–':r<.05?'now':r.toFixed(1)+' h'}`,30,148);
+ const x0=30,y0=180,w=W-60,h=H-220;ctx.strokeStyle='#333';ctx.strokeRect(x0,y0,w,h);
+ const yv=v=>y0+h-(v/10)*h;ctx.setLineDash([8,6]);ctx.strokeStyle='#f2b544';ctx.beginPath();ctx.moveTo(x0,yv(VIB_W));ctx.lineTo(x0+w,yv(VIB_W));ctx.stroke();ctx.strokeStyle='#ff6b55';ctx.beginPath();ctx.moveTo(x0,yv(VIB_AL));ctx.lineTo(x0+w,yv(VIB_AL));ctx.stroke();ctx.setLineDash([]);
+ const line=(arr,f,col)=>{if(arr.length<2)return;ctx.strokeStyle=col;ctx.lineWidth=4;ctx.beginPath();arr.forEach((v,k)=>{const X=x0+k/(179)*w,Y=f(v);k?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.stroke();ctx.lineWidth=1};
+ line(s.th,v=>y0+h-((v-20)/60)*h,'#7aa7ff');line(s.vh,yv,'#ff9a4a');
+ ctx.font='24px "Schibsted Grotesk",sans-serif';ctx.fillStyle='#ff9a4a';ctx.fillText('vibration mm/s (0–10)',x0+10,y0+30);ctx.fillStyle='#7aa7ff';ctx.fillText('temperature °C (20–80)',x0+300,y0+30);ctx.fillStyle='#888';ctx.fillText('last 30 min',x0+w-150,y0+30);t.needsUpdate=true}
+const tmpV=new THREE.Vector3();
+function lerp3(a,b,t){return tmpV.copy(a).lerp(b,t)}
+function robotPose(o,s,T){const base=new THREE.Vector3(DEF[2].x,1.0,-1.0);
+ /* gripper height: UP for travel, GRIP when the part (centre .97) sits on the belt under it */
+ const UP=1.38,GRIP=1.10,OFF=GRIP-.97;const pickP=new THREE.Vector3(SIM.cv[1].x1,0,0),placeP=new THREE.Vector3(SIM.cv[2].x0,0,0),home=new THREE.Vector3(DEF[2].x,1.55,-.45);
+ const ph=s.state==='run'?s.prog/s.ct:s.state==='blocked'?.86:-1;let tgt,part=null;const at=(p,y)=>p.clone().setY(y);const ease=x=>x*x*(3-2*x);
+ if(ph<0)tgt=home.clone();
+ else if(ph<.28){tgt=lerp3(home,at(pickP,UP),ease(ph/.28)).clone()}                  /* reach over the part waiting at the end of the belt */
+ else if(ph<.36){tgt=at(pickP,UP+(GRIP-UP)*ease((ph-.28)/.08))}                       /* descend */
+ else if(ph<.42){tgt=at(pickP,GRIP+(UP-GRIP)*ease((ph-.36)/.06));part=tgt.clone().setY(tgt.y-OFF)}         /* grip and lift */
+ else if(ph<.74){const k=ease((ph-.42)/.32);tgt=at(pickP,UP).lerp(at(placeP,UP),k);tgt.z-=.35*Math.sin(k*Math.PI);tgt.y+=.12*Math.sin(k*Math.PI);part=tgt.clone().setY(tgt.y-OFF)} /* carry */
+ else if(ph<.84){tgt=at(placeP,UP+(GRIP-UP)*ease((ph-.74)/.1));part=tgt.clone().setY(tgt.y-OFF)}         /* lower onto the outgoing belt */
+ else if(s.state==='blocked'){tgt=at(placeP,GRIP);part=at(placeP,.97)}                                     /* belt full: hold the part on it */
+ else{const k=ease((ph-.84)/.16);tgt=at(placeP,GRIP).lerp(home,k);part=at(placeP,.97)}                    /* release; part rests on the belt, arm returns */
+ const d=tgt.clone().sub(base);o.arm.yawG.rotation.y=Math.atan2(d.x,d.z);const hz=Math.hypot(d.x,d.z),hy=tgt.y-.78;
+ const L1=.75,L2=.7;const D=Math.max(.05,Math.min(L1+L2-.01,Math.hypot(hz,hy)));const a2=Math.acos((L1*L1+L2*L2-D*D)/(2*L1*L2));const a1=Math.atan2(hz,hy)-Math.acos((L1*L1+D*D-L2*L2)/(2*L1*D));
+ o.arm.sh.rotation.x=a1;o.arm.el.rotation.x=Math.PI-a2;o.arm.wr.rotation.x=-(a1+Math.PI-a2)+Math.PI;return{tgt,part}}
+let beltOff=0;
+function sync3D(T,dtReal){let k=0;
+ SIM.cv.forEach((c,ci)=>{for(const p of c.parts){const m=partMesh(k++);m.visible=true;m.position.set(c.x0+p.pos,.97,0);m.material=p.part.def?defM:partM}});
+ SIM.st.forEach((s,i)=>{const o=ST3[i];
+  const on={g:s.state==='run',a:s.state==='idle'||s.state==='blocked',r:s.state==='down',b:s.state==='maint'};const blink=Math.sin(T*8)>0;
+  for(const key of['g','a','r','b']){const L=o.L[key];const lit=on[key]&&(key!=='r'||blink);L.material.emissiveIntensity=lit?1.6:.04;L.material.opacity=lit?1:.55}
+  if(s.part&&s.kind!=='pack'&&s.kind!=='robot'){const m=partMesh(k++);m.visible=true;m.material=s.part.def?defM:partM;
+   if(s.kind==='cnc')m.position.set(s.x-.2,1.15,.1);else if(s.kind==='vision')m.position.set(s.x,.97,0);else m.position.set(s.x+.3,1.62,-.2)}
+  if(s.kind==='cnc'){o.spindle.rotation.y+=s.state==='run'?dtReal*40:0;o.spindle.position.y=1.55-(s.state==='run'?.18*Math.abs(Math.sin(s.prog*.6)):0);o.screen.material.color.setHex(s.state==='down'?0xff3b2a:s.state==='maint'?0x3f7cff:0x2a8cff)}
+  if(s.kind==='vision')o.ring.material.emissiveIntensity=s.state==='run'&&s.prog>s.ct*.4&&s.prog<s.ct*.6?3:.05;
+  if(s.kind==='robot'){const r=robotPose(o,s,T);if(r.part&&s.part){const m=partMesh(k++);m.visible=true;m.position.copy(r.part);m.material=s.part.def?defM:partM}}
+  if(s.kind==='pack'){const n=SIM.pallet;o.boxes.forEach((b,j)=>b.visible=j<n);o.palletG.visible=SIM.agv.state==='dock'||SIM.agv.t>45}
+  if(i===selIdx||Math.floor(T*2)!==Math.floor((T-dtReal)*2))drawTag(o,s,i===selIdx);
+  o.tag.quaternion.copy(camQ)});
+ for(;k<pool.length;k++)pool[k].visible=false;
+ /* AGV: dock → pallet → rack → dock over 90 s of sim time */
+ const a=SIM.agv;let pos,load=false;if(a.state==='dock')pos=DOCK;else{const f=a.t/90;if(f<.3)pos=lerp3(DOCK,PAL,f/.3).clone();else if(f<.5){pos=PAL;load=f>.4}else if(f<.8){pos=lerp3(PAL,RACK,(f-.5)/.3).clone();load=true}else pos=lerp3(RACK,DOCK,(f-.8)/.2).clone()}
+ const prev=agv.position.clone();agv.position.copy(pos);const mv=pos.clone().sub(prev);if(mv.lengthSq()>1e-8)agv.rotation.y=Math.atan2(mv.x,mv.z)-Math.PI/2;agvLoad.visible=load;agvBeacon.visible=a.state!=='dock'&&Math.sin(T*10)>0;
+ /* belts */
+ beltOff+=SIM.conv*dtReal*speedNow()*3;for(const c of SIM.cv)c.tex.offset.x=-beltOff;
+ /* overlays */
+ const ov=$('#ovl').value;
+ SIM.st.forEach((s,i)=>{const p=ST3[i].pad;p.visible=ov==='util'||ov==='temp';if(!p.visible)return;let v=ov==='util'?(s.tRun+s.tDown+s.tMaint)/Math.max(1,SIM.t):(s.temp-25)/45;v=Math.max(0,Math.min(1,v));p.material.color.setHSL((1-v)*.33,.9,.5)});
+ SIM.cv.forEach((c,i)=>{const p=wipPads[i];p.visible=ov==='wip';if(p.visible){const v=c.parts.length/cvCap(SIM,c);p.material.color.setHSL((1-v)*.33,.9,.5)}});
+ /* detail board */
+ const s=SIM.st[selIdx];board.visible=true;board.position.set(s.x,s.kind==='cnc'?4.35:3.95,0);board.quaternion.copy(camQ);if(Math.floor(T*2)!==Math.floor((T-dtReal)*2)||boardDirty){drawBoard(s);boardDirty=false}}
+let boardDirty=true;const camQ=new THREE.Quaternion();
+/* ================= HTML panels ================= */
+const pct=v=>Math.round(v*100)+'%';
+const hhmm=t=>{const m=Math.floor(t/60)+6*60;return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+function renderPanels(){const S=SIM,K=kpis(S);
+ $('#kOee').textContent=pct(K.OEE);$('#apq').innerHTML=[['Availability',K.A],['Performance',K.P],['Quality',K.Q]].map(([n,v])=>`<div><span>${n}</span><span class="t"><i style="width:${Math.min(100,v*100)}%"></i></span><em>${pct(v)}</em></div>`).join('');
+ $('#kTp').textContent=fmt(tput(S));$('#kGood').textContent=`${fmt(S.good)} · ${fmt(S.scrap)}`;$('#pScrap').textContent=`${S.inspected?(S.scrap/S.inspected*100).toFixed(1):'0.0'}% scrap, ${fmt(S.packed)} packed`;
+ const bn=bottleneck(S);$('#kBn').textContent=bn.b?bn.b.name:'–';$('#pBn').textContent=bn.b?`busy or down ${pct(bn.bv)} of the time`:'';
+ $('#kE').textContent=S.kwh.toFixed(1)+' kWh';$('#pE').textContent=S.packed?`${(S.kwh/S.packed).toFixed(2)} kWh per packed part`:'';
+ $('#tSt tbody').innerHTML=S.st.map((s,i)=>{const u=(s.tRun+s.tDown+s.tMaint)/Math.max(1,S.t);const r=rul(S,s);const vc=s.vib>VIB_AL?'alarm':s.vib>VIB_W?'warn':'';
+  return`<tr data-i="${i}" class="${i===selIdx?'on':''}"><td>${s.name}</td><td><span class="st ${s.state==='blocked'?'blocked':s.state}">${shortState(s)}</span></td><td class="n">${pct(u)}</td><td class="n ${vc}">${s.kind==='src'?'–':s.vib.toFixed(1)}</td><td class="n">${s.temp.toFixed(0)} °C</td><td class="n ${r<1?'alarm':r<3?'warn':''}">${r===Infinity?'–':r<.05?'now':r.toFixed(1)+' h'}</td><td class="n">${s.ct.toFixed(0)} s</td></tr>`}).join('');
+ $('#log').innerHTML=S.ev.slice(-40).reverse().map(e=>`<li><time>${hhmm(e.t)}</time><span class="${e.type==='alarm'?'alarm':e.type==='warn'?'warn':''}">${e.msg}</span></li>`).join('');
+ drawChart();selPanel();$('#clock').textContent=`Shift ${hhmm(S.t)} · ${speedNow()}× ${running?'':'(paused)'}`}
+function drawChart(){const svg=$('#chart');const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const h=SIM.hist;const pad=34;
+ const tmax=Math.max(3600,SIM.t),ymax=Math.max(160,...h.map(p=>p.tp))*1.1;const X=t=>pad+(t/tmax)*(W-pad-8),Y=v=>H-22-(v/ymax)*(H-34);
+ const ideal=3600/Math.max(...SIM.st.filter(s=>s.kind!=='src').map(s=>s.ct));
+ let g=`<line x1="${pad}" x2="${W-8}" y1="${Y(ideal)}" y2="${Y(ideal)}" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="4 4"/><text x="${W-10}" y="${Y(ideal)-5}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">bottleneck limit ${Math.round(ideal)}/h</text>`;
+ for(let v=0;v<=ymax;v+=50)g+=`<text x="${pad-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${v}</text><line x1="${pad}" x2="${W-8}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" stroke-opacity=".08"/>`;
+ for(let t=0;t<=tmax;t+=3600)g+=`<text x="${X(t)}" y="${H-4}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".6">${hhmm(t)}</text>`;
+ if(h.length>1)g+=`<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="${h.map(p=>X(p.t)+','+Y(p.tp)).join(' ')}"/>`;svg.innerHTML=g}
+function selPanel(){const s=SIM.st[selIdx];$('#sName').textContent=s.name;const r=rul(SIM,s);
+ $('#sInfo').textContent=s.kind==='src'?`${shortState(s)}. Releases one raw part every ${s.ct.toFixed(0)} s.`:`${shortState(s)}. Wear ${Math.round(s.wear*100)}%, vibration ${s.vib.toFixed(1)} mm/s, ${s.temp.toFixed(0)} °C. ${r===Infinity?'':r<.05?'Vibration alarm reached.':'Vibration alarm expected in '+r.toFixed(1)+' h at this load.'}`;
+ const ctl=$('#ct');if(document.activeElement!==ctl){ctl.value=Math.round(s.ct)}$('#oCt').textContent=s.kind==='src'?`${s.ct.toFixed(1)} s`:`${s.ct.toFixed(0)} s (design ${s.ct0} s)`;
+ $('#bMaint').disabled=$('#bFault').disabled=s.kind==='src'||s.state==='down'||s.state==='maint'}
+$('#tSt').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(tr){selIdx=+tr.dataset.i;boardDirty=true;renderPanels()}});
+/* controls */
+let running=true;const speedNow=()=>+$('#speed').value;
+$('#bRun').onclick=()=>{running=!running;$('#bRun').textContent=running?'Pause':'Run'};
+const syncLine=()=>{SIM.conv=+$('#conv').value;SIM.buf=+$('#buf').value;SIM.st[0].ct=3600/+$('#infeed').value;$('#oConv').textContent=SIM.conv.toFixed(2)+' m/s';$('#oBuf').textContent=SIM.buf+' parts';$('#oIn').textContent=$('#infeed').value+' parts/h'};
+for(const id of['conv','buf','infeed'])$('#'+id).addEventListener('input',syncLine);syncLine();
+$('#ct').addEventListener('input',e=>{const s=SIM.st[selIdx];if(s.kind==='src'){$('#infeed').value=Math.round(3600/ +e.target.value);syncLine()}else s.ct=+e.target.value;boardDirty=true;selPanel()});
+$('#bMaint').onclick=()=>{const s=SIM.st[selIdx];s.state='maint';s.until=SIM.t+600;log(SIM,'ok',`${s.name} taken down for planned maintenance (10 min)`);renderPanels()};
+$('#bFault').onclick=()=>{const s=SIM.st[selIdx];s.state='down';s.until=SIM.t+900;SIM.failures++;log(SIM,'alarm',`${s.name} stopped: injected fault`);renderPanels()};
+$('#bReset').onclick=()=>{SIM=newSim();syncLine();for(let k=0;k<2400;k++)runStep(SIM,.5,liveR,true);resetCounters(SIM);log(SIM,'ok','Shift restarted');renderPanels()};
+$('#bFc').onclick=()=>{const b=$('#bFc');b.disabled=true;$('#fc').textContent='Running 5 × 8 h forecasts…';setTimeout(()=>{const res=[];
+ for(let r=0;r<5;r++){const F=JSON.parse(JSON.stringify(SIM,(k,v)=>k==='tex'?undefined:v));const g0=F.good,s0=F.scrap,f0=F.failures,t0=F.t;const R=rngFrom(1234+r*77);const al={};
+  for(let k=0;k<28800;k++){runStep(F,1,R,false);for(const s of F.st)if(s.vib>VIB_AL&&al[s.name]==null)al[s.name]=(F.t-t0)/3600}
+  res.push({good:F.good-g0,scrap:F.scrap-s0,fail:F.failures-f0,al})}
+ const g=res.map(r=>r.good),lo=Math.min(...g),hi=Math.max(...g),avg=g.reduce((a,b)=>a+b,0)/g.length;const fails=res.map(r=>r.fail);
+ const alNames={};res.forEach(r=>Object.entries(r.al).forEach(([n,h])=>{(alNames[n]=alNames[n]||[]).push(h)}));
+ const alTxt=Object.entries(alNames).map(([n,h])=>`${n} in ${h.length} of 5 runs (first after ${Math.min(...h).toFixed(1)} h)`).join('; ');
+ $('#fc').innerHTML=`<b>Next 8 h: ${fmt(avg)} good parts</b> (range ${fmt(lo)}–${fmt(hi)}), ${fmt(res.reduce((a,r)=>a+r.scrap,0)/5)} scrap on average, ${Math.min(...fails)}–${Math.max(...fails)} breakdowns.${alTxt?' Vibration alarms: '+alTxt+'.':' No vibration alarms expected.'} Try scheduling maintenance or changing a cycle time, then forecast again.`;b.disabled=false},30)};
+/* ================= input ================= */
+const cv=renderer.domElement;cv.tabIndex=0;const mouse=new THREE.Vector2();let down=null;const rc=new THREE.Raycaster();
+function selectRay(ray){rc.ray.copy(ray);const h=rc.intersectObjects(pick,false)[0];if(h){selIdx=h.object.userData.idx;boardDirty=true;renderPanels()}}
+const setMouse=e=>{const r=cv.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1)};
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{if(e.button>0)return;setMouse(e);try{cv.focus({preventScroll:true})}catch(_){}down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,drag:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{setMouse(e);if(!down)return;const dx=e.clientX-down.lx,dy=e.clientY-down.ly;down.lx=e.clientX;down.ly=e.clientY;
+ if(down.drag||Math.hypot(e.clientX-down.x,e.clientY-down.y)>8){down.drag=true;yaw-=dx*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-dy*.005))}});
+cv.addEventListener('pointerup',e=>{if(!down)return;const d=down;down=null;setMouse(e);if(!d.drag&&!renderer.xr.isPresenting){camera.updateMatrixWorld();rc.setFromCamera(mouse,camera);selectRay(rc.ray.clone())}});
+cv.addEventListener('pointercancel',()=>{down=null});
+const keys={};addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName))return;keys[e.code]=true});addEventListener('keyup',e=>{keys[e.code]=false});
+const ctrls=[],rotM=new THREE.Matrix4();
+for(let i=0;i<2;i++){const c=renderer.xr.getController(i);user.add(c);const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xffffff}));line.scale.z=8;c.add(line);
+ c.addEventListener('selectstart',()=>{rotM.identity().extractRotation(c.matrixWorld);const r=new THREE.Ray();r.origin.setFromMatrixPosition(c.matrixWorld);r.direction.set(0,0,-1).applyMatrix4(rotM);selectRay(r)});ctrls.push(c)}
+const xrst=$('#xrst');
+if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{xrst.textContent=ok?'Headset available. In VR, point a controller at a machine and pull the trigger to open its data board.':'No headset detected. Everything works on desktop; for VR, open the page in a headset browser.'}).catch(()=>{xrst.textContent='WebXR is blocked in this frame. Desktop works; for VR, host the page over HTTPS and open it in a headset browser.'});
+else xrst.textContent='This browser has no WebXR. Desktop works; for VR, open the page in a headset browser such as Meta Quest Browser.';
+$('#bVR').onclick=async()=>{const cur=renderer.xr.getSession();if(cur){cur.end();return}
+ try{if(!navigator.xr)throw{name:'NoWebXR'};const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);
+  $('#bVR').textContent='Exit VR';xrst.textContent='Presenting in the headset.';s.addEventListener('end',()=>{$('#bVR').textContent='Enter VR';xrst.textContent='Headset session ended.';camera.position.set(0,1.65,0);size()})}
+ catch(e){xrst.textContent=`The headset session could not start here (${e.name||'error'}). Desktop works; for VR, host the page over HTTPS and open it in a headset browser.`}};
+/* ================= loop ================= */
+function size(){if(renderer.xr.isPresenting)return;const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+const ro=new ResizeObserver(()=>{size();drawChart()});ro.observe(view);size();
+let last=now(),lastPanel=0;const T0=now();renderPanels();
+renderer.setAnimationLoop(()=>{const t=now(),dt=Math.min(.05,(t-last)/1000);last=t;const xr=renderer.xr.isPresenting;$('#hint').style.display=xr?'none':'';
+ if(!xr){camera.rotation.set(pitch,yaw,0);const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+  if(f||s){const sp=2.2*dt;user.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp;user.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp}}
+ if(running){let rem=dt*speedNow();while(rem>0){const h=Math.min(.25,rem);runStep(SIM,h,liveR,true);rem-=h}}
+ camera.updateMatrixWorld();camera.getWorldQuaternion(camQ);
+ const T=(t-T0)/1000;sync3D(T,running?dt:0);
+ if(t-lastPanel>500){renderPanels();lastPanel=t}
+ renderer.render(scene,camera)});
+}
+}
+</script>
+</body>
+</html>

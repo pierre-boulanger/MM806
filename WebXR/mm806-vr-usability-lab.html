@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VR Usability Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700&family=Archivo+Narrow:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, precise, a research instrument rather than a toy
+   IDEA: the observation room of a usability lab: the scene is the one-way mirror, the console is the moderator's desk
+   PICTURE: the live WebXR test room itself, large, with the moderator console beside it
+   COLOUR and TYPE: warm lab grey ground, graphite ink, one cobalt accent, orange only for live targets; Archivo + Archivo Narrow
+   LAYOUT: room left (two thirds), console right; protocol, questionnaires and data ledger in ruled bands below */
+:root{color-scheme:light dark;--bg:light-dark(#efede9,#141516);--panel:light-dark(#fff,#1d1f21);--ink:light-dark(#17191c,#ecebe8);--mute:light-dark(#5d6168,#a2a6ad);--rule:light-dark(#d6d2cb,#33363a);--acc:light-dark(#2448d8,#7d97ff);--hot:#ff6a1a;--bad:light-dark(#c8321f,#ff7a66);--ok:light-dark(#1d7a4a,#5fd49a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4vw,44px)/1.05 "Archivo Narrow",Archivo,sans-serif;margin:0;text-wrap:balance}
+h2{font:700 24px/1.15 "Archivo Narrow",Archivo,sans-serif;margin:0 0 12px}
+h3{font:700 17px/1.3 Archivo,sans-serif;margin:18px 0 8px}
+.lede{color:var(--mute);max-width:70ch;margin:8px 0 0}
+.lab{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:20px}
+.view{position:relative;min-height:360px;aspect-ratio:16/10;background:#cfcac2;border-radius:6px;overflow:hidden;touch-action:none}
+.view canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;cursor:crosshair}
+.hint{position:absolute;left:10px;bottom:10px;background:rgb(23 25 28/.78);color:#fff;font-size:13px;padding:5px 9px;border-radius:4px;pointer-events:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#17191c;font-size:15px}
+aside{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.f{display:flex;flex-direction:column;gap:3px;flex:1 1 130px}
+.f span,.k{font-size:13px;color:var(--mute)}
+input,select,textarea{font:16px Archivo,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:9px 10px;min-height:44px;width:100%}
+button{font:500 15px Archivo,sans-serif;min-height:44px;padding:0 14px;border-radius:4px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.live{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 20px;border-block:1px solid var(--rule);padding:10px 0}
+.live div:first-child b{white-space:normal;overflow-wrap:anywhere}
+#lTime{display:block;min-width:4.6em;font-variant-numeric:tabular-nums}
+.live b{display:block;font:700 22px/1.1 "Archivo Narrow",sans-serif;white-space:nowrap}
+#xrst{font-size:13px;color:var(--mute)}
+#log{list-style:none;margin:0;padding:0;font-size:13px;max-height:170px;overflow:auto;border-top:1px solid var(--rule)}
+#log li{padding:4px 0;border-bottom:1px solid var(--rule);display:flex;gap:8px}
+#log time{color:var(--mute);flex:none;font-variant-numeric:tabular-nums;width:4.2em;text-align:right}
+#log .e{color:var(--bad)}#log .s{color:var(--ok)}#log .n{color:var(--acc)}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;border-top:1px solid var(--rule);padding-top:16px}
+.cols p{margin:0;font-size:15px}.cols strong{display:block;font:700 17px Archivo}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sus{display:grid;gap:2px}
+.q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule)}
+.lk{display:flex;gap:4px}.lk label{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--rule);border-radius:4px;cursor:pointer;font-size:15px}
+.lk input{position:absolute;opacity:0;width:1px;height:1px}.lk input:checked+span{color:#fff}.lk label:has(input:checked){background:var(--acc);border-color:var(--acc)}
+.lk label:has(input:focus-visible){outline:3px solid var(--acc)}
+.tlx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 24px}
+.tlx label{display:flex;flex-direction:column;font-size:15px}.tlx input{padding:0;min-height:36px}
+.score{display:flex;gap:28px;flex-wrap:wrap;margin:6px 0 14px}.score b{font:700 clamp(32px,5vw,48px)/1 "Archivo Narrow",sans-serif;display:block}
+.small{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+#post[hidden],#copyBox[hidden]{display:none}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.cols,.tlx{grid-template-columns:minmax(0,1fr)}.view{aspect-ratio:4/3;min-height:300px}.q{grid-template-columns:minmax(0,1fr)}.lk label{width:40px}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1>VR usability lab: four tasks, every interaction logged</h1>
+<p class="lede">A WebXR test room for running moderated usability sessions. The participant works through target selection, grab and place, menu navigation and wayfinding; the console records time, errors, head movement and post-task ease, then collects SUS and NASA-TLX.</p>
+<div class="lab">
+ <div class="view" id="view"><div class="load" id="load">Loading the 3D room…</div><div class="hint" id="hint">Drag to look · WASD to walk · click to select</div></div>
+ <aside aria-label="Moderator console">
+  <div class="row">
+   <label class="f"><span>Participant ID</span><input id="pid" value="P01" autocomplete="off"></label>
+   <label class="f"><span>Task order</span><select id="order"><option value="latin">Balanced Latin square</option><option value="fixed">Fixed 1–4</option></select></label>
+  </div>
+  <div class="row">
+   <label class="f"><span>Target size</span><select id="size"><option value="large">Large (18 cm)</option><option value="small">Small (8 cm)</option></select></label>
+   <label class="f"><span>Menu layout</span><select id="menu"><option value="list">Vertical list</option><option value="tiles">Tile grid</option></select></label>
+  </div>
+  <div class="row">
+   <button class="pri" id="bStart">Start session</button>
+   <button id="bTask" disabled>Start task</button>
+   <button id="bSkip" disabled>Skip task</button>
+   <button id="bAbort" disabled>Abort</button>
+   <button id="bVR">Enter VR</button>
+  </div>
+  <div id="xrst">Checking for a headset…</div>
+  <div class="live"><div><span class="k">Task</span><b id="lTask">–</b></div><div><span class="k">Elapsed</span><b id="lTime">0.0 s</b></div><div><span class="k">Errors</span><b id="lErr">0</b></div></div>
+  <div class="row"><label class="f" style="flex:1 1 200px"><span>Observation note (Enter to stamp)</span><input id="note" placeholder="Hesitated at the Audio menu" autocomplete="off"></label><button id="bNote">Add</button></div>
+  <ul id="log" aria-live="polite"></ul>
+ </aside>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<div class="cols">
+ <p><strong>1 · Target selection</strong>Eight orange buttons light up in turn on a 3×3 wall panel. Logs movement time per target and wrong presses or misses.</p>
+ <p><strong>2 · Grab and place</strong>Pick up the cube and set it on the ring, three times. Logs placement error in cm, failed placements and drops.</p>
+ <p><strong>3 · Menu navigation</strong>Find a named setting in a two-level menu. Logs steps against the optimal path and wrong branches.</p>
+ <p><strong>4 · Wayfinding</strong>Reach three floor beacons by teleporting (point at the floor) or walking. Logs teleports, path length and head rotation.</p>
+</div>
+<p class="small">After each task the participant rates it on the Single Ease Question (1–7) inside the scene. In a headset, both controller triggers select; on desktop, click.</p>
+</div></section>
+
+<section class="band" id="post" hidden><div class="wrap">
+<h2>Post-test questionnaire</h2>
+<p class="small">Hand this to the participant once the headset is off.</p>
+<form id="qForm">
+<h3>System Usability Scale (1 strongly disagree, 5 strongly agree)</h3>
+<div class="sus" id="susQ"></div>
+<h3>NASA-TLX, raw (0 low, 100 high)</h3>
+<div class="tlx" id="tlxQ"></div>
+<label class="f" style="margin-top:14px"><span>Participant comments</span><textarea id="cmt" rows="3"></textarea></label>
+<div class="row" style="margin-top:12px"><button class="pri" type="submit">Save responses</button><span class="small" id="qMsg"></span></div>
+</form>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2 id="resT">Current session</h2>
+<div class="score" id="score"></div>
+<table class="stack" id="tRes"><thead><tr><th>Task</th><th class="n">Time</th><th class="n">Errors</th><th class="n">Clicks</th><th>Key measure</th><th class="n">Head rotation</th><th class="n">SEQ</th></tr></thead><tbody><tr><td colspan="7" class="small">No session run yet. Press Start session, then select Start on the board in the room.</td></tr></tbody></table>
+<h2 style="margin-top:32px">Session ledger</h2>
+<div class="scroll"><table id="tHist"><thead><tr><th>Participant</th><th>Date</th><th>Condition</th><th class="n">Total time</th><th class="n">Errors</th><th class="n">Mean SEQ</th><th class="n">SUS</th><th class="n">TLX</th></tr></thead><tbody></tbody></table></div>
+<div class="row" style="margin-top:12px"><button id="bCsv">Copy CSV (all sessions)</button><button id="bJson">Copy JSON (current, with event log)</button><button id="bClear">Clear ledger</button><span class="small" id="cMsg"></span></div>
+<textarea id="copyBox" rows="8" hidden aria-label="Export text"></textarea>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=()=>performance.now();
+const view=$('#view');
+if(!window.THREE){$('#load').textContent='The 3D library did not load. Check the connection and reload.';}
+else{
+$('#load').remove();
+/* ---------- renderer & room ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.xr.enabled=true;
+view.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xdcd8d1);
+const rig=new THREE.Group();scene.add(rig);
+const camera=new THREE.PerspectiveCamera(70,1.6,.05,60);camera.rotation.order='YXZ';camera.position.set(0,1.6,0);rig.add(camera);
+let yaw=0,pitch=-.08,snapCool=0;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8d8a85,.95));
+const sun=new THREE.DirectionalLight(0xffffff,.55);sun.position.set(2,4,3);scene.add(sun);
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.8,metalness:0},o));
+const pickables=[];
+const add=(mesh,parent,data)=>{(parent||scene).add(mesh);if(data){Object.assign(mesh.userData,data);pickables.push(mesh)}return mesh};
+const shell=add(new THREE.Mesh(new THREE.BoxGeometry(10,3.2,10),[0xd9cfbf,0xc9d3d8,0x50565e,0x999999,0xe3dbcf,0xe9e6e0].map(c=>M(c,{side:THREE.BackSide}))),null,{surface:'wall'});
+for(const x of[-2.5,0,2.5])for(const z of[-2.5,0,2.5]){const l=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.25),new THREE.MeshBasicMaterial({color:0xfff7e0}));l.rotation.x=Math.PI/2;l.position.set(x,3.17,z);scene.add(l)}shell.position.y=1.59;
+const floor=add(new THREE.Mesh(new THREE.PlaneGeometry(10,10),M(0xcfcac2)),null,{surface:'floor'});floor.rotation.x=-Math.PI/2;
+const grid=new THREE.GridHelper(10,20,0xb3aca2,0xbfb9b0);grid.position.y=.002;scene.add(grid);
+const startMark=new THREE.Mesh(new THREE.RingGeometry(.22,.26,40),new THREE.MeshBasicMaterial({color:0x2448d8}));startMark.rotation.x=-Math.PI/2;startMark.position.y=.004;scene.add(startMark);
+
+/* ---------- canvas text panels ---------- */
+function wrapText(ctx,text,x,y,maxW,lh){let yy=y;for(const para of String(text).split('\n')){let line='';for(const w of para.split(' ')){const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxW&&line){ctx.fillText(line,x,yy);yy+=lh;line=w}else line=t}ctx.fillText(line,x,yy);yy+=lh}return yy}
+function panel(w,h,draw,ppm=600){const c=document.createElement('canvas');c.width=Math.round(w*ppm);c.height=Math.round(h*ppm);const ctx=c.getContext('2d');const tex=new THREE.CanvasTexture(c);tex.anisotropy=4;
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,transparent:true}));
+ m.userData.redraw=(...a)=>{ctx.clearRect(0,0,c.width,c.height);draw(ctx,c.width,c.height,...a);tex.needsUpdate=true};m.userData.redraw();return m}
+function button(w,h,text,act,color=0xffffff,fg='#17191c'){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,.025),M(color,{roughness:.6}));
+ b.userData.act=act;b.userData.base=color;pickables.push(b);
+ const lbl=panel(w,h,(ctx,W,H,t)=>{t=t??text;ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';let fs=Math.min(H*.42,W*.2);const fit=ls=>{ctx.font=`600 ${Math.round(fs)}px Archivo, sans-serif`;return ls.every(l=>ctx.measureText(l).width<=W*.88)};
+  let lines=[t];if(!fit(lines)&&t.includes(' ')&&H/W>.6){const ws=t.split(' ');lines=[ws.slice(0,Math.ceil(ws.length/2)).join(' '),ws.slice(Math.ceil(ws.length/2)).join(' ')]}
+  while(!fit(lines)&&fs>8)fs*=.92;lines.forEach((l,i)=>ctx.fillText(l,W/2,H/2+(i-(lines.length-1)/2)*fs*1.15))},900);
+ lbl.position.z=.0135;b.add(lbl);b.userData.label=lbl;return b}
+const visible=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true};
+
+/* ---------- instruction board ---------- */
+const boardG=new THREE.Group();boardG.position.set(-1.25,0,-2.35);boardG.rotation.y=.38;scene.add(boardG);
+const boardBack=add(new THREE.Mesh(new THREE.BoxGeometry(1.4,1.05,.03),M(0x17191c)),boardG,{surface:'wall'});boardBack.position.y=1.62;
+let boardState={title:'Waiting for the moderator',body:'The session has not started yet.',status:''};
+const board=panel(1.32,.8,(ctx,W,H)=>{const s=boardState;ctx.fillStyle='#17191c';ctx.fillRect(0,0,W,H);ctx.fillStyle='#7d97ff';ctx.font='600 30px Archivo, sans-serif';ctx.fillText(s.kicker||'VR usability lab',34,52);
+ ctx.fillStyle='#fff';ctx.font='700 52px Archivo, sans-serif';let y=wrapText(ctx,s.title,34,118,W-68,58);ctx.font='34px Archivo, sans-serif';ctx.fillStyle='#d8d6d2';y=wrapText(ctx,s.body,34,y+14,W-68,44);
+ if(s.status){ctx.fillStyle='#ff9a5c';ctx.font='600 34px Archivo, sans-serif';ctx.fillText(s.status,34,H-30)}});
+board.position.set(0,1.72,.017);boardG.add(board);
+const startBtn=button(.5,.12,'Start task',()=>beginTask(),0x2448d8,'#ffffff');startBtn.position.set(0,1.2,.03);boardG.add(startBtn);
+const seqG=new THREE.Group();boardG.add(seqG);
+for(let i=1;i<=7;i++){const b=button(.14,.13,String(i),()=>rateSEQ(i));b.position.set(-.48+(i-1)*.16,1.2,.03);seqG.add(b)}
+const seqEnds=panel(1.2,.06,(ctx,W,H)=>{ctx.fillStyle='#17191c';ctx.font='500 28px Archivo, sans-serif';ctx.fillText('Very difficult',4,H*.7);ctx.textAlign='right';ctx.fillText('Very easy',W-4,H*.7)});seqEnds.position.set(0,1.08,.03);seqG.add(seqEnds);
+startBtn.visible=false;seqG.visible=false;
+function setBoard(o){boardState=Object.assign({},boardState,o);board.userData.redraw()}
+
+/* ---------- task 1: targets ---------- */
+const T1G=new THREE.Group();T1G.position.set(0,1.35,-2.45);scene.add(T1G);T1G.visible=false;
+const plate=add(new THREE.Mesh(new THREE.BoxGeometry(.9,.9,.03),M(0x3a3e44)),T1G,{surface:'plate'});
+let targets=[];
+function buildTargets(size){for(const t of targets){T1G.remove(t);pickables.splice(pickables.indexOf(t),1)}targets=[];
+ for(let i=0;i<9;i++){const r=size==='small'?.04:.09;const t=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.04,40),M(0x8a9099,{roughness:.5}));t.rotation.x=Math.PI/2;t.position.set(((i%3)-1)*.27,(1-Math.floor(i/3))*.27,.03);
+  t.userData.act=()=>T1.press(i);t.userData.base=0x8a9099;pickables.push(t);T1G.add(t);targets.push(t)}}
+const T1={id:'target',name:'Target selection',instr:'Press the orange button on the wall panel as quickly and accurately as you can. Eight targets appear one after another.',
+ setup(){T1G.visible=true;buildTargets(S.cfg.size);this.seq=[];let p=-1;for(let k=0;k<8;k++){let n;do n=Math.floor(Math.random()*9);while(n===p);this.seq.push(n);p=n}this.k=0;this.light()},
+ start(){this.t0=now()},
+ light(){targets.forEach((t,i)=>{const on=i===this.seq[this.k];t.userData.base=on?0xff6a1a:0x8a9099;t.material.color.setHex(t.userData.base)})},
+ press(i){if(S.phase!=='run'||S.task!==this)return;if(i!==this.seq[this.k]){error('wrong target pressed');return}
+  const mt=(now()-this.t0)/1000;trial({target:this.seq[this.k],mt});log('s',`Target ${this.k+1} hit in ${mt.toFixed(2)} s`);this.k++;
+  if(this.k>=this.seq.length){finishTask()}else{this.t0=now();this.light()}status(`Target ${Math.min(this.k+1,8)} of 8`)},
+ key(r){const mts=r.trials.map(t=>t.mt);return mts.length?`mean movement time ${(mts.reduce((a,b)=>a+b,0)/mts.length).toFixed(2)} s`:'–'},
+ teardown(){T1G.visible=false}};
+
+/* ---------- task 2: grab & place ---------- */
+const TX=1.1,TZ=-1.25,TOP=.75,TW=1.0,TD=.6,HALF=.035,TOL=.035;
+const tableG=new THREE.Group();scene.add(tableG);
+const top=add(new THREE.Mesh(new THREE.BoxGeometry(TW,.04,TD),M(0xb9a58a)),tableG,{surface:'table'});top.position.set(TX,TOP-.02,TZ);
+for(const[dx,dz]of[[-1,-1],[1,-1],[-1,1],[1,1]]){const l=new THREE.Mesh(new THREE.BoxGeometry(.04,TOP-.04,.04),M(0x6d6458));l.position.set(TX+dx*(TW/2-.05),(TOP-.04)/2,TZ+dz*(TD/2-.05));tableG.add(l)}
+const pad=new THREE.Group();const padRing=new THREE.Mesh(new THREE.RingGeometry(.045,.06,48),new THREE.MeshBasicMaterial({color:0x2448d8}));padRing.rotation.x=-Math.PI/2;pad.add(padRing);
+const padDot=new THREE.Mesh(new THREE.CircleGeometry(.006,16),new THREE.MeshBasicMaterial({color:0x2448d8}));padDot.rotation.x=-Math.PI/2;pad.add(padDot);pad.position.y=TOP+.002;scene.add(pad);pad.visible=false;
+const cube=new THREE.Mesh(new THREE.BoxGeometry(HALF*2,HALF*2,HALF*2),M(0xff6a1a,{roughness:.5}));cube.userData.base=0xff6a1a;cube.userData.act=src=>T2.grab(src);pickables.push(cube);scene.add(cube);cube.visible=false;
+const PADS=[[TX+.12,TZ-.14],[TX+.33,TZ+.13],[TX-.06,TZ+.17]];
+const grabPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-(TOP+HALF));
+const T2={id:'grab',name:'Grab and place',instr:'Pick up the orange cube on the table and set it down inside the blue ring. Do this three times. Hold the trigger to carry; on desktop, click to pick up and click again to set down.',
+ setup(){cube.visible=pad.visible=true;this.k=0;this.held=null;this.place()},start(){this.t0=now()},
+ place(){pad.position.x=PADS[this.k][0];pad.position.z=PADS[this.k][1];this.reset()},
+ reset(){scene.attach(cube);cube.position.set(TX-.38,TOP+HALF,TZ);cube.rotation.set(0,0,0);this.held=null},
+ grab(src){if(S.phase!=='run'||S.task!==this||this.held)return;this.held=src;if(src!=='mouse')src.attach(cube);log('','Cube picked up')},
+ release(){if(!this.held)return;scene.attach(cube);this.held=null;const p=cube.position;
+  const on=Math.abs(p.x-TX)<TW/2&&Math.abs(p.z-TZ)<TD/2&&p.y<TOP+.45;
+  if(!on){error('cube dropped off the table');this.reset();return}
+  p.y=TOP+HALF;cube.rotation.set(0,cube.rotation.y,0);const d=Math.hypot(p.x-pad.position.x,p.z-pad.position.z);
+  if(d<=TOL){trial({errCm:+(d*100).toFixed(1),t:(now()-this.t0)/1000});log('s',`Placed ${(d*100).toFixed(1)} cm from centre`);this.k++;
+   if(this.k>=PADS.length)finishTask();else{this.place();this.t0=now();status(`Placement ${this.k+1} of 3`)}}
+  else error(`placed ${(d*100).toFixed(1)} cm from centre, outside the ring`)},
+ follow(ray){const v=new THREE.Vector3();if(ray.intersectPlane(grabPlane,v)){cube.position.copy(v)}},
+ key(r){const e=r.trials.map(t=>t.errCm);return e.length?`mean placement error ${(e.reduce((a,b)=>a+b,0)/e.length).toFixed(1)} cm`:'–'},
+ teardown(){if(this.held)this.reset();cube.visible=pad.visible=false}};
+
+/* ---------- task 3: menu ---------- */
+const MENU={Display:['Brightness','Passthrough','Refresh rate','Colour filter'],Audio:['Volume','Spatial sound','Microphone','Output device'],Controls:['Snap turning','Handedness','Haptics','Dead zone'],Comfort:['Vignette','Seated mode','Boundary','Teleport only'],Accessibility:['Subtitles','High contrast','Text size','Mono audio']};
+const GOALS=[['Audio','Spatial sound'],['Accessibility','Subtitles'],['Controls','Snap turning']];
+const T3G=new THREE.Group();T3G.position.set(0,1.45,-1.9);scene.add(T3G);T3G.visible=false;
+const T3={id:'menu',name:'Menu navigation',instr:'Open the settings menu in front of you and select the setting named on the menu header. Three settings in a row.',
+ setup(){T3G.visible=true;this.k=0;this.level=null;this.steps=0;this.render()},start(){this.t0=now();this.steps=0},
+ render(){for(const c of [...T3G.children]){T3G.remove(c);const i=pickables.indexOf(c);if(i>-1)pickables.splice(i,1)}
+  const items=this.level?[...MENU[this.level],'‹ Back']:Object.keys(MENU);const g=GOALS[this.k]||GOALS[0];const small=S.cfg.size==='small';
+  const tiles=S.cfg.menu==='tiles';let w,h,pos;
+  if(tiles){const s=small?.13:.2,gap=.02,cols=3;w=h=s;pos=items.map((_,i)=>[((i%cols)-(cols-1)/2)*(s+gap),-Math.floor(i/cols)*(s+gap)])}
+  else{w=.6;h=small?.065:.11;pos=items.map((_,i)=>[0,-i*(h+.012)])}
+  const bottom=Math.min(...pos.map(p=>p[1]))-h-.04,W=tiles?3*w+.1:w+.08,TOPY=.19;
+  const back=add(new THREE.Mesh(new THREE.BoxGeometry(W,TOPY-bottom,.02),M(0x2a2d31)),T3G,{surface:'plate'});back.position.set(0,(TOPY+bottom)/2,-.02);
+  const head=panel(W-.04,.15,(ctx,Wp,Hp)=>{ctx.fillStyle='#9fb2ff';ctx.font=`600 ${Math.round(Hp*.27)}px Archivo, sans-serif`;ctx.fillText('Find: '+g.join(' › '),12,Hp*.38);ctx.fillStyle='#fff';ctx.font=`700 ${Math.round(Hp*.33)}px Archivo, sans-serif`;ctx.fillText(this.level?'Settings › '+this.level:'Settings',12,Hp*.84)},1400);
+  head.position.set(0,.1,0);T3G.add(head);
+  items.forEach((name,i)=>{const b=button(w,h,name,()=>this.pick(name),name==='‹ Back'?0xc9cdd3:0xffffff);b.position.set(pos[i][0],pos[i][1]-h/2,.01);
+   T3G.add(b)})},
+ pick(name){if(S.phase!=='run'||S.task!==this)return;this.steps++;const g=GOALS[this.k];
+  if(name==='‹ Back'){this.level=null;log('','Back to Settings');this.render();return}
+  if(!this.level){this.level=name;if(name!==g[0])error(`opened wrong category: ${name}`);else log('',`Opened ${name}`);this.render();return}
+  if(this.level===g[0]&&name===g[1]){trial({goal:g.join('>'),steps:this.steps,optimal:2,t:(now()-this.t0)/1000});log('s',`Found ${g[1]} in ${this.steps} steps`);this.k++;this.level=null;this.steps=0;this.t0=now();
+   if(this.k>=GOALS.length)finishTask();else{this.render();status(`Setting ${this.k+1} of 3`)}}
+  else error(`wrong item: ${name}`)},
+ key(r){const s=r.trials.reduce((a,t)=>a+t.steps,0);return r.trials.length?`${s} steps for an optimal ${r.trials.length*2}`:'–'},
+ teardown(){T3G.visible=false}};
+
+/* ---------- task 4: wayfinding ---------- */
+const WPS=[[2.0,-3.3],[3.1,1.2],[-.8,3.4]];
+const beacon=new THREE.Group();const bRing=new THREE.Mesh(new THREE.RingGeometry(.5,.6,48),new THREE.MeshBasicMaterial({color:0xff6a1a}));bRing.rotation.x=-Math.PI/2;bRing.position.y=.005;beacon.add(bRing);
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,3.15,32,1,true),new THREE.MeshBasicMaterial({color:0xff6a1a,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false}));beam.position.y=1.58;beacon.add(beam);scene.add(beacon);beacon.visible=false;
+const tpMark=new THREE.Mesh(new THREE.RingGeometry(.14,.18,32),new THREE.MeshBasicMaterial({color:0x2448d8}));tpMark.rotation.x=-Math.PI/2;tpMark.visible=false;scene.add(tpMark);
+const arrowShape=new THREE.Shape();arrowShape.moveTo(0,.35);arrowShape.lineTo(.22,.05);arrowShape.lineTo(.08,.05);arrowShape.lineTo(.08,-.3);arrowShape.lineTo(-.08,-.3);arrowShape.lineTo(-.08,.05);arrowShape.lineTo(-.22,.05);arrowShape.closePath();
+const guide=new THREE.Mesh(new THREE.ShapeGeometry(arrowShape),new THREE.MeshBasicMaterial({color:0xff6a1a,transparent:true,opacity:.85,depthWrite:false}));guide.visible=false;scene.add(guide);
+let beaconDir='';
+function updateGuide(){if(!(S.phase==='run'&&S.task===T4)){guide.visible=false;beaconDir='';return}
+ const c=new THREE.Vector3();camera.getWorldPosition(c);const f=new THREE.Vector3();camera.getWorldDirection(f);f.y=0;if(f.lengthSq()<1e-6)f.set(0,0,-1);f.normalize();
+ const to=new THREE.Vector3(beacon.position.x-c.x,0,beacon.position.z-c.z);const dist=to.length();to.normalize();
+ guide.visible=dist>1.2;guide.scale.setScalar(1.6);guide.position.set(Math.max(-4.6,Math.min(4.6,c.x+f.x*2.4)),.02,Math.max(-4.6,Math.min(4.6,c.z+f.z*2.4)));guide.rotation.set(-Math.PI/2,0,Math.atan2(-to.x,-to.z));
+ const ang=Math.atan2(f.x*to.z-f.z*to.x,f.x*to.x+f.z*to.z)*180/Math.PI;
+ beaconDir=Math.abs(ang)<30?'ahead of you':Math.abs(ang)>135?'behind you':ang>0?'to your right':'to your left';beaconDir+=` (${dist.toFixed(1)} m)`}
+/* turning: after each beacon the view turns toward the next one; Q/E (desktop) or a thumbstick (VR) snap-turn 45° */
+let yawTarget=null;
+function turnBy(a){if(renderer.xr.isPresenting){const h=new THREE.Vector3();camera.getWorldPosition(h);rig.rotation.y+=a;const d=new THREE.Vector3(rig.position.x-h.x,0,rig.position.z-h.z).applyAxisAngle(new THREE.Vector3(0,1,0),a);rig.position.x=h.x+d.x;rig.position.z=h.z+d.z}
+ else yawTarget=(yawTarget??yaw)+a}
+function faceBeacon(){const c=new THREE.Vector3();camera.getWorldPosition(c);const f=new THREE.Vector3();camera.getWorldDirection(f);
+ const cur=Math.atan2(-f.x,-f.z),want=Math.atan2(-(beacon.position.x-c.x),-(beacon.position.z-c.z));let d=want-cur;d=Math.atan2(Math.sin(d),Math.cos(d));
+ if(Math.abs(d)>.35){turnBy(d);log('','View turned toward the next beacon')}}
+const T4={id:'way',name:'Wayfinding',instr:'Go to the orange beacon. Point at the floor and select to teleport, or walk. A new beacon appears each time you arrive; there are three.',
+ setup(){this.k=0;beacon.visible=true;this.put()},start(){this.t0=now()},
+ put(){beacon.position.set(WPS[this.k][0],0,WPS[this.k][1])},
+ check(p){if(Math.hypot(p.x-beacon.position.x,p.z-beacon.position.z)<.6){trial({t:(now()-this.t0)/1000});log('s',`Beacon ${this.k+1} reached`);this.k++;
+  if(this.k>=WPS.length)finishTask();else{this.put();this.t0=now();status(`Beacon ${this.k+1} of 3`);faceBeacon()}}},
+ key(r){return `${r.teleports} teleports, ${r.headPath.toFixed(1)} m walked`},
+ teardown(){beacon.visible=false;tpMark.visible=false;guide.visible=false}};
+const TASKS=[T1,T2,T3,T4];
+
+/* ---------- session state ---------- */
+const S={phase:'idle',cfg:{},order:[],i:0,task:null,rec:null,session:null,t0:0};
+const LATIN=[[0,1,3,2],[1,2,0,3],[2,3,1,0],[3,0,2,1]];
+function log(cls,msg,type){if(!S.session)return;const t=(now()-S.t0)/1000;S.session.events.push({t:+t.toFixed(2),task:S.task?S.task.id:null,type:type||(cls==='e'?'error':cls==='s'?'success':cls==='n'?'note':'event'),msg});
+ const li=document.createElement('li');const tm=document.createElement('time');tm.textContent=t.toFixed(1)+' s';const sp=document.createElement('span');sp.className=cls;sp.textContent=msg;li.append(tm,sp);$('#log').prepend(li)}
+function error(msg){if(!S.rec)return;S.rec.errors++;log('e','Error: '+msg);$('#lErr').textContent=S.rec.errors;status()}
+function trial(o){S.rec.trials.push(o)}
+function status(s){if(s)S.statusText=s;if(S.phase==='run')setBoard({status:`${S.statusText||''}   ·   errors ${S.rec.errors}`})}
+function resetView(){rig.position.set(0,0,0);rig.rotation.set(0,0,0);yawTarget=null;if(!renderer.xr.isPresenting){yaw=0;pitch=-.08}}
+function startSession(){const pid=$('#pid').value.trim();if(!pid){$('#pid').focus();return}
+ S.cfg={pid,size:$('#size').value,menu:$('#menu').value,order:$('#order').value};
+ const n=parseInt(pid.replace(/\D/g,''))||1;S.order=S.cfg.order==='latin'?LATIN[(n-1)%4]:[0,1,2,3];
+ S.session={pid,date:new Date().toLocaleString(),cfg:Object.assign({},S.cfg),order:S.order.map(i=>TASKS[i].id),tasks:[],events:[],sus:null,tlx:null,comments:''};
+ S.t0=now();$('#log').innerHTML='';S.i=0;$('#post').hidden=true;$('#qMsg').textContent='';
+ log('',`Session started: ${pid}, ${S.cfg.size} targets, ${S.cfg.menu} menu, order ${S.order.map(i=>i+1).join('-')}`);
+ setButtons(true);intro()}
+function intro(){const t=TASKS[S.order[S.i]];S.task=t;S.phase='intro';resetView();t.setup();
+ setBoard({kicker:`Task ${S.i+1} of 4`,title:t.name,body:t.instr+'\n\nSelect Start when you are ready.',status:''});startBtn.visible=true;seqG.visible=false;$('#bTask').disabled=false;$('#lTask').textContent=`${S.i+1} · ${t.name}`;$('#lErr').textContent='0'}
+function beginTask(){if(S.phase!=='intro')return;const t=S.task;S.rec={task:t.id,name:t.name,time:0,errors:0,clicks:0,trials:[],headDeg:0,headPath:0,teleports:0,seq:null,skipped:false};
+ S.rec.start=now();S.phase='run';$('#bTask').disabled=true;if(t===T2&&!renderer.xr.isPresenting){yaw=-.72;pitch=-.5}startBtn.visible=false;S.statusText='';t.start();log('',`${t.name} started`);
+ setBoard({body:t.instr});status(t===T1?'Target 1 of 8':t===T2?'Placement 1 of 3':t===T3?'Setting 1 of 3':'Beacon 1 of 3');prevQ=null}
+function finishTask(skipped){const r=S.rec;r.time=+((now()-r.start)/1000).toFixed(2);r.skipped=!!skipped;r.key=S.task.key(r);S.task.teardown();
+ S.session.tasks.push(r);log(skipped?'e':'s',`${S.task.name} ${skipped?'skipped':'complete'} in ${r.time} s`);S.phase='seq';
+ setBoard({title:'How easy was that task?',body:`Overall, this task (${S.task.name.toLowerCase()}) was… select a number below.`,status:''});seqG.visible=true;renderResults()}
+function rateSEQ(v){if(S.phase!=='seq')return;S.rec.seq=v;log('',`SEQ rating ${v}`);seqG.visible=false;S.rec=null;S.i++;renderResults();
+ if(S.i<4)intro();else endSession()}
+function endSession(){S.phase='done';S.task=null;resetView();setBoard({kicker:'Session complete',title:'Thank you. All four tasks are done.',body:'Please remove the headset. The moderator will give you a short questionnaire.',status:''});
+ $('#lTask').textContent='Done';setButtons(false);log('s','All tasks complete');
+ setTimeout(()=>{const s=renderer.xr.getSession();if(s)s.end().catch(()=>{})},2500);
+ $('#post').hidden=false;saveSession();$('#post').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+function abort(){if(S.task&&S.phase!=='seq')S.task.teardown();log('e','Session aborted by moderator');S.phase='idle';S.task=null;S.rec=null;resetView();
+ setBoard({kicker:'VR usability lab',title:'Waiting for the moderator',body:'The session was stopped.',status:''});startBtn.visible=seqG.visible=false;$('#bTask').disabled=true;setButtons(false);$('#lTask').textContent='–'}
+function setButtons(on){$('#bStart').disabled=on;$('#bSkip').disabled=!on;$('#bAbort').disabled=!on;for(const id of['#pid','#size','#menu','#order'])$(id).disabled=on}
+$('#bStart').onclick=startSession;$('#bTask').onclick=()=>beginTask();$('#bAbort').onclick=abort;
+$('#bSkip').onclick=()=>{if(S.phase==='run')finishTask(true);else if(S.phase==='intro'){beginTask();finishTask(true)}};
+const addNote=()=>{const v=$('#note').value.trim();if(!v||!S.session)return;log('n','Note: '+v,'note');$('#note').value=''};
+$('#bNote').onclick=addNote;$('#note').addEventListener('keydown',e=>{if(e.key==='Enter')addNote()});
+
+/* ---------- interaction ---------- */
+const rc=new THREE.Raycaster();const mouse=new THREE.Vector2(0,0);let mouseIn=false;
+function firstHit(ray){rc.ray.copy(ray);const hs=rc.intersectObjects(pickables.filter(visible),false);return hs[0]||null}
+function select(ray,src){const h=firstHit(ray);if(S.phase==='run'&&S.rec)S.rec.clicks++;
+ if(!h)return;const o=h.object;
+ if(o.userData.act){o.userData.act(src,h.point);return}
+ if((o.userData.surface==='floor'||o.userData.surface==='table')&&S.phase==='run'&&S.task===T4){teleport(h.point);return}
+ if(S.phase==='run'&&!(S.task===T2&&T2.held))error(`selected empty ${o.userData.surface}`)}
+function teleport(p){p=p.clone();p.x=Math.max(-4.4,Math.min(4.4,p.x));p.z=Math.max(-4.4,Math.min(4.4,p.z));const c=new THREE.Vector3();camera.getWorldPosition(c);rig.position.x+=p.x-c.x;rig.position.z+=p.z-c.z;S.rec.teleports++;log('','Teleported');skipJump=true}
+/* desktop */
+let down=null;const cv=renderer.domElement;cv.tabIndex=0;cv.style.outline='none';
+const setMouse=e=>{const r=cv.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);mouseIn=true};
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{if(e.button>0)return;setMouse(e);try{cv.focus({preventScroll:true})}catch(_){}down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,drag:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{setMouse(e);if(!down)return;const dx=e.clientX-down.lx,dy=e.clientY-down.ly;down.lx=e.clientX;down.ly=e.clientY;
+ if(down.drag||Math.hypot(e.clientX-down.x,e.clientY-down.y)>8){down.drag=true;yaw-=dx*.005;pitch=Math.max(-1.0,Math.min(1.0,pitch-dy*.005))}});
+cv.addEventListener('pointerup',e=>{if(!down)return;const d=down;down=null;setMouse(e);if(!d.drag&&!renderer.xr.isPresenting)desktopClick()});
+cv.addEventListener('pointercancel',()=>{down=null});
+cv.addEventListener('pointerleave',()=>{if(!down)mouseIn=false});
+let flashUntil=0;function flash(m){$('#hint').textContent=m;flashUntil=now()+2500}
+function desktopClick(){camera.updateMatrixWorld();rc.setFromCamera(mouse,camera);
+ if(T2.held==='mouse'){if(S.rec)S.rec.clicks++;T2.release();return}
+ if(S.phase==='idle'){flash('Press Start session in the console first');return}
+ select(rc.ray.clone(),'mouse')}
+function hintText(){if(S.phase==='idle')return 'Press Start session in the console · drag to look';if(S.phase==='intro')return 'Click the blue Start task button on the board, or press Enter';
+ if(S.phase==='seq')return 'Click a number on the board, or press 1 to 7';if(S.phase==='done')return 'Session finished: the questionnaire is below';
+ if(S.task===T2)return T2.held?'Move the mouse over the ring, then click to set the cube down':'Click the orange cube to pick it up';
+ if(S.task===T4)return `Beacon ${beaconDir} · follow the floor arrow · click the floor to teleport, WASD to walk, Q/E to turn, R to level`;return 'Click to select · drag to look · WASD to walk'}
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName))return;if(e.code==='KeyR'){pitch=-.08}if(e.code==='KeyQ')turnBy(Math.PI/4);if(e.code==='KeyE')turnBy(-Math.PI/4);
+ if(S.phase==='intro'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();beginTask()}
+ else if(S.phase==='seq'&&/^[1-7]$/.test(e.key))rateSEQ(+e.key)});
+const keys={};addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;keys[e.code]=true});addEventListener('keyup',e=>{keys[e.code]=false});
+/* XR controllers */
+const ctrls=[];const tmpM=new THREE.Matrix4();
+for(let i=0;i<2;i++){const c=renderer.xr.getController(i);rig.add(c);
+ const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0x2448d8}));line.scale.z=4;c.add(line);c.userData.line=line;
+ c.addEventListener('selectstart',()=>select(ctrlRay(c),c));
+ c.addEventListener('selectend',()=>{if(T2.held===c)T2.release()});ctrls.push(c)}
+function ctrlRay(c){tmpM.identity().extractRotation(c.matrixWorld);const r=new THREE.Ray();r.origin.setFromMatrixPosition(c.matrixWorld);r.direction.set(0,0,-1).applyMatrix4(tmpM);return r}
+
+/* ---------- enter VR ---------- */
+const xrst=$('#xrst');
+if(navigator.xr&&navigator.xr.isSessionSupported){navigator.xr.isSessionSupported('immersive-vr').then(ok=>{xrst.textContent=ok?'Headset available. Press Enter VR.':'No headset detected here. The full session runs on desktop; for VR, open this page in a headset browser.'}).catch(()=>{xrst.textContent='WebXR is blocked in this frame. Desktop mode works; for VR, host the page over HTTPS and open it in a headset browser.'})}
+else xrst.textContent='This browser has no WebXR. Desktop mode works; for VR, open the page in a headset browser such as Meta Quest Browser.';
+$('#bVR').onclick=async()=>{const cur=renderer.xr.getSession();if(cur){cur.end();return}
+ try{if(!navigator.xr)throw{name:'NoWebXR'};const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
+  renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);$('#bVR').textContent='Exit VR';xrst.textContent='Presenting in the headset.';log('','Entered VR');
+  s.addEventListener('end',()=>{$('#bVR').textContent='Enter VR';xrst.textContent='Headset session ended.';camera.position.set(0,1.6,0);log('','Exited VR');size()})}
+ catch(e){xrst.textContent=`The headset session could not start here (${e.name||'error'}). Desktop mode still works; for VR, host the page over HTTPS and open it in a headset browser.`}};
+
+/* ---------- loop ---------- */
+let prevQ=null,prevP=null,skipJump=false,lastBoard=0,last=now();
+const q=new THREE.Quaternion(),p=new THREE.Vector3();
+function size(){if(renderer.xr.isPresenting)return;const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(view);size();
+renderer.setAnimationLoop(()=>{const t=now(),dt=Math.min(.05,(t-last)/1000);last=t;const xr=renderer.xr.isPresenting;
+ $('#hint').style.display=xr?'none':'';if(t>flashUntil){const h=hintText();if($('#hint').textContent!==h)$('#hint').textContent=h}let hov=false;
+ if(!xr&&yawTarget!=null){yaw+=(yawTarget-yaw)*Math.min(1,dt*7);if(Math.abs(yawTarget-yaw)<.002){yaw=yawTarget;yawTarget=null}}
+ if(xr){const ses=renderer.xr.getSession();if(ses&&now()>snapCool)for(const src of ses.inputSources){const ax=src.gamepad&&src.gamepad.axes;if(ax&&ax.length>=4&&Math.abs(ax[2])>.7){turnBy(ax[2]>0?-Math.PI/4:Math.PI/4);snapCool=now()+400;break}}}
+ if(!xr){camera.rotation.set(pitch,yaw,0);const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+  if(f||s){const sp=1.6*dt;rig.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp;rig.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp;rig.position.x=Math.max(-4.7,Math.min(4.7,rig.position.x));rig.position.z=Math.max(-4.7,Math.min(4.7,rig.position.z))}}
+ camera.updateMatrixWorld();camera.getWorldQuaternion(q);camera.getWorldPosition(p);
+ if(S.phase==='run'&&S.rec){if(prevQ){S.rec.headDeg+=prevQ.angleTo(q)*180/Math.PI;const d=Math.hypot(p.x-prevP.x,p.z-prevP.z);if(!skipJump&&d<.5)S.rec.headPath+=d}
+  prevQ=(prevQ||new THREE.Quaternion()).copy(q);prevP=(prevP||new THREE.Vector3()).copy(p);skipJump=false;
+  if(S.task===T4)T4.check(p);updateGuide();
+  if(t-lastBoard>200){$('#lTime').textContent=((t-S.rec.start)/1000).toFixed(1)+' s';lastBoard=t}}
+ /* hover */
+ const rays=[];if(xr){for(const c of ctrls)rays.push(ctrlRay(c))}else if(mouseIn&&!(down&&down.drag)){rc.setFromCamera(mouse,camera);rays.push(rc.ray.clone())}
+ for(const o of pickables)if(o.userData.act&&o.material.emissive)o.material.emissive.setHex(0);
+ tpMark.visible=false;
+ rays.forEach((r,i)=>{if(T2.held==='mouse'&&!xr){T2.follow(r);return}const h=firstHit(r);
+  if(xr){const c=ctrls[i];c.userData.line.scale.z=h?h.distance:4}
+  if(!h)return;const o=h.object;if(o.userData.act&&o.material.emissive){o.material.emissive.setHex(0x333333);hov=true}
+  if(o.userData.surface==='floor'&&S.phase==='run'&&S.task===T4){tpMark.position.set(h.point.x,.006,h.point.z);tpMark.visible=true}});
+ cv.style.cursor=down&&down.drag?'grabbing':hov?'pointer':'crosshair';
+ beam.material.opacity=.12+.06*Math.sin(t/300);
+ renderer.render(scene,camera)});
+
+/* ---------- questionnaires & results ---------- */
+const SUS=['I think that I would like to use this VR system frequently.','I found the VR system unnecessarily complex.','I thought the VR system was easy to use.','I think that I would need the support of a technical person to be able to use this VR system.','I found the various functions in this VR system were well integrated.','I thought there was too much inconsistency in this VR system.','I would imagine that most people would learn to use this VR system very quickly.','I found the VR system very cumbersome to use.','I felt very confident using the VR system.','I needed to learn a lot of things before I could get going with this VR system.'];
+const TLX=['Mental demand','Physical demand','Temporal demand','Performance (0 perfect, 100 failure)','Effort','Frustration'];
+$('#susQ').innerHTML=SUS.map((s,i)=>`<div class="q" role="radiogroup" aria-label="${esc(s)}"><span>${i+1}. ${esc(s)}</span><span class="lk">${[1,2,3,4,5].map(v=>`<label><input type="radio" name="s${i}" value="${v}" required><span>${v}</span></label>`).join('')}</span></div>`).join('');
+$('#tlxQ').innerHTML=TLX.map((s,i)=>`<label>${esc(s)}: <output id="to${i}">50</output><input type="range" min="0" max="100" step="5" value="50" id="tl${i}"></label>`).join('');
+TLX.forEach((_,i)=>{$('#tl'+i).oninput=e=>{$('#to'+i).textContent=e.target.value}});
+const grade=s=>s>=84.1?'A+':s>=80.8?'A':s>=78.9?'A−':s>=77.2?'B+':s>=74.1?'B':s>=72.6?'B−':s>=71.1?'C+':s>=65?'C':s>=62.7?'C−':s>=51.7?'D':'F';
+$('#qForm').addEventListener('submit',e=>{e.preventDefault();if(!S.session)return;const f=new FormData(e.target);const r=SUS.map((_,i)=>+f.get('s'+i));
+ let sum=0;r.forEach((v,i)=>{sum+=i%2===0?v-1:5-v});S.session.sus={items:r,score:sum*2.5};
+ const tl=TLX.map((_,i)=>+$('#tl'+i).value);S.session.tlx={items:tl,raw:+(tl.reduce((a,b)=>a+b,0)/6).toFixed(1)};S.session.comments=$('#cmt').value.trim();
+ saveSession();renderResults();$('#qMsg').textContent=`Saved. SUS ${S.session.sus.score}, raw TLX ${S.session.tlx.raw}.`});
+
+let hist=[];try{hist=JSON.parse(localStorage.getItem('vrut.sessions')||'[]')}catch(e){}
+if(!hist.length)hist=[{sample:true,pid:'P00 (sample data)',date:'Demo row',cfg:{size:'large',menu:'list'},tasks:[{task:'target',time:21.4,errors:1,seq:6},{task:'grab',time:38.2,errors:2,seq:5},{task:'menu',time:24.9,errors:1,seq:6},{task:'way',time:31.0,errors:0,seq:7}],sus:{score:77.5},tlx:{raw:31.7},events:[]}];
+function store(){try{localStorage.setItem('vrut.sessions',JSON.stringify(hist.filter(h=>!h.sample)))}catch(e){}}
+function saveSession(){hist=hist.filter(h=>!h.sample&&h!==S.session);hist.unshift(S.session);store();renderHist()}
+const tot=s=>s.tasks.reduce((a,t)=>a+t.time,0);
+function renderHist(){$('#tHist tbody').innerHTML=hist.length?hist.map(h=>{const seqs=h.tasks.filter(t=>t.seq).map(t=>t.seq);
+ return `<tr><td>${esc(h.pid)}</td><td>${esc(h.date)}</td><td>${esc(h.cfg.size)} targets, ${esc(h.cfg.menu)} menu</td><td class="n">${tot(h).toFixed(1)} s</td><td class="n">${h.tasks.reduce((a,t)=>a+t.errors,0)}</td><td class="n">${seqs.length?(seqs.reduce((a,b)=>a+b,0)/seqs.length).toFixed(1):'–'}</td><td class="n">${h.sus?h.sus.score+' ('+grade(h.sus.score)+')':'–'}</td><td class="n">${h.tlx?h.tlx.raw:'–'}</td></tr>`}).join(''):'<tr><td colspan="8" class="small">The ledger is empty.</td></tr>'}
+function renderResults(){const s=S.session;if(!s)return;$('#resT').textContent=`Current session: ${s.pid}`;
+ const seqs=s.tasks.filter(t=>t.seq).map(t=>t.seq);
+ $('#score').innerHTML=`<div><span class="k">Total task time</span><b>${tot(s).toFixed(1)} s</b></div><div><span class="k">Errors</span><b>${s.tasks.reduce((a,t)=>a+t.errors,0)}</b></div><div><span class="k">Mean SEQ</span><b>${seqs.length?(seqs.reduce((a,b)=>a+b,0)/seqs.length).toFixed(1):'–'}</b></div><div><span class="k">SUS</span><b>${s.sus?s.sus.score+' · '+grade(s.sus.score):'–'}</b></div><div><span class="k">Raw TLX</span><b>${s.tlx?s.tlx.raw:'–'}</b></div>`;
+ $('#tRes tbody').innerHTML=s.tasks.map(t=>`<tr><td>${esc(t.name)}${t.skipped?' (skipped)':''}</td><td class="n">${t.time.toFixed(1)} s</td><td class="n">${t.errors}</td><td class="n">${t.clicks}</td><td>${esc(t.key)}</td><td class="n">${Math.round(t.headDeg)}°</td><td class="n">${t.seq??'–'}</td></tr>`).join('')||'<tr><td colspan="7" class="small">Tasks appear here as they finish.</td></tr>'}
+renderHist();
+function csv(){const head=['participant','date','target_size','menu_layout','order','task','skipped','time_s','errors','clicks','trials','key_measure','head_rotation_deg','head_path_m','teleports','seq','sus','tlx_raw'];
+ const q=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};const rows=[head.join(',')];
+ for(const h of hist)for(const t of h.tasks)rows.push([h.pid,h.date,h.cfg.size,h.cfg.menu,(h.order||[]).join('-'),t.task,t.skipped?1:0,t.time,t.errors,t.clicks??'',t.trials?t.trials.length:'',t.key??'',t.headDeg!=null?Math.round(t.headDeg):'',t.headPath!=null?t.headPath.toFixed(2):'',t.teleports??'',t.seq??'',h.sus?h.sus.score:'',h.tlx?h.tlx.raw:''].map(q).join(','));return rows.join('\n')}
+async function copy(text,what){try{await navigator.clipboard.writeText(text);$('#cMsg').textContent=`${what} copied to the clipboard.`;$('#copyBox').hidden=true}
+ catch(e){const b=$('#copyBox');b.hidden=false;b.value=text;b.focus();b.select();$('#cMsg').textContent='Clipboard blocked here: the text is selected below, copy it manually.'}}
+$('#bCsv').onclick=()=>copy(csv(),'CSV');
+$('#bJson').onclick=()=>S.session?copy(JSON.stringify(S.session,null,2),'Session JSON'):($('#cMsg').textContent='Run a session first.');
+let armed=false;$('#bClear').onclick=()=>{if(!armed){armed=true;$('#bClear').textContent='Press again to clear';setTimeout(()=>{armed=false;$('#bClear').textContent='Clear ledger'},3000);return}
+ hist=[];store();renderHist();armed=false;$('#bClear').textContent='Clear ledger'};
+}
+}
+</script>
+</body>
+</html>

@@ -2,260 +2,393 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Plenoptic Reconstruction — MM806</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Camera Network Reconstruction Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-  :root{
-    --bg:#0b0f16; --panel:rgba(18,24,33,0.94); --panel2:rgba(30,38,50,0.9);
-    --line:#2a3442; --ink:#e8edf4; --dim:#9fb0c3; --accent:#4ea1ff; --accent2:#37d6a0; --gold:#ffcf5c; --shadow:0 8px 30px rgba(0,0,0,0.45);
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-  #wrap{position:fixed;inset:0}canvas{display:block}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-  #title{position:fixed;top:14px;left:14px;padding:12px 15px;max-width:min(52vw,410px);z-index:6}
-  #title .tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700}
-  #title h1{margin:3px 0 3px;font-size:19px}#title .sub{font-size:12.5px;color:var(--dim);line-height:1.4}
-  #panel{position:fixed;right:14px;top:14px;width:min(92vw,280px);max-height:92vh;display:flex;flex-direction:column;z-index:6}
-  #phead{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;cursor:pointer;user-select:none}
-  #phead b{font-size:13px}#phead .chev{color:var(--dim);transition:transform .2s}
-  #panel.collapsed .chev{transform:rotate(-90deg)}
-  #pbody{overflow:auto;padding:0 12px 12px}#panel.collapsed #pbody{display:none}
-  .sec{border-top:1px solid var(--line);padding:9px 0 5px}.sec:first-child{border-top:none}
-  .sec h3{margin:0 0 7px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent2)}
-  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
-  .row label{font-size:12.5px}.row .rv{font-size:11.5px;color:var(--dim);min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
-  input[type=range]{-webkit-appearance:none;appearance:none;width:116px;height:4px;border-radius:3px;background:#2a3646;outline:none}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid #0b0f16}
-  input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid #0b0f16}
-  .sw{position:relative;display:inline-block;width:40px;height:22px;flex:0 0 auto;cursor:pointer}
-  .sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:2}
-  .sw span{position:absolute;inset:0;background:#33404f;border-radius:20px;transition:.15s}
-  .sw span::before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#cdd7e2;border-radius:50%;transition:.15s}
-  .sw input:checked + span{background:var(--accent)}.sw input:checked + span::before{transform:translateX(18px);background:#fff}
-  .modes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  .m{padding:7px 4px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:11.5px;font-weight:600;cursor:pointer;text-align:center}
-  .m.sel{border-color:var(--accent);background:rgba(78,161,255,.14)}
-  #desc{position:fixed;left:14px;bottom:14px;width:min(92vw,440px);padding:11px 14px;z-index:6}
-  #desc h4{margin:0 0 5px;font-size:13px;color:var(--accent)}#desc p{margin:0;font-size:12.5px;line-height:1.45}
-  @media (max-width:760px){ #title{max-width:64vw} #desc{display:none} }
+/* VOICE: a teaching instrument for multi-view geometry: exact, calm, honest about failure modes
+   IDEA: a capture studio: calibrated cameras ringed around a stage, a movable virtual camera, the mosaic and the reconstruction on two monitors
+   PICTURE: the live WebXR studio with camera frusta, the virtual camera and rays from every camera to the reconstructed point
+   COLOUR and TYPE: stone ground, black monitors, brick for rays and the virtual camera, a cool blue only for occluded rays; Schibsted Grotesk
+   LAYOUT: studio left two thirds, instrument panel right; below, the top-view diagram, the pipeline and what goes wrong in real networks */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211f1c);--ink:light-dark(#141414,#efece7);--mute:light-dark(#5b5853,#a8a39b);--rule:light-dark(#d2cdc5,#38342f);--acc:light-dark(#c8371e,#ff7a5c);--occ:light-dark(#2f6fd0,#6fa8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:700;font-size:clamp(30px,4vw,46px);line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:24px;line-height:1.15;margin:0 0 12px}
+.lede{color:var(--mute);max-width:74ch;margin:8px 0 0}
+.lab{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:20px}
+.view{position:relative;min-height:380px;aspect-ratio:16/10;background:#26231f;border-radius:6px;overflow:hidden;touch-action:none}
+.view canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;outline:none}
+.hint{position:absolute;left:10px;bottom:10px;background:rgb(20 20 20/.8);color:#fff;font-size:13px;padding:5px 9px;border-radius:4px;pointer-events:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#fff}
+aside{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;max-height:min(100vh,980px);overflow:auto}
+aside h3{font-size:13px;font-weight:500;color:var(--mute);margin:6px 0 0;border-top:1px solid var(--rule);padding-top:8px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center}
+.ctl span{font-size:14px}.ctl output{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+.ctl input,.ctl select{grid-column:1/-1}
+input[type=range]{width:100%;min-height:30px;accent-color:var(--acc)}
+select{font:16px "Schibsted Grotesk",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:8px;min-height:44px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+label.cb{display:flex;align-items:center;gap:6px;min-height:40px;font-size:15px}
+.cb input{width:20px;height:20px;accent-color:var(--acc)}
+button{font:500 15px "Schibsted Grotesk",sans-serif;min-height:44px;padding:0 13px;border-radius:4px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.read{font-size:14px;border-top:1px solid var(--rule);padding-top:10px;margin-top:4px}
+.read b{display:block;font-size:19px;line-height:1.25}
+.read .occ{color:var(--occ)}
+#xrst{font-size:13px;color:var(--mute)}
+.explain{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.fig{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px}
+.fig svg{width:100%;height:auto;display:block;color:var(--ink)}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.steps li{border-top:1px solid var(--rule);padding:9px 0 9px 2.2em;position:relative;counter-increment:s}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:9px;font-weight:700;color:var(--acc)}
+ol.steps strong{display:block}
+.eq{font-family:"Times New Roman",serif;font-style:italic;font-size:18px;background:var(--panel);border:1px solid var(--rule);border-radius:4px;padding:10px 12px;margin:12px 0;overflow-x:auto;white-space:nowrap;line-height:1.7}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500}
+.small{font-size:13px;color:var(--mute)}
+@media(max-width:900px){.lab,.explain{grid-template-columns:minmax(0,1fr)}aside{max-height:none}}
+@media(max-width:600px){.view{aspect-ratio:4/3;min-height:300px}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}}
 </style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<div id="wrap"><canvas id="cv"></canvas></div>
-
-<div id="title" class="card">
-  <div class="tag">MM806 · Light Fields · Computational Imaging</div>
-  <h1>Plenoptic reconstruction</h1>
-  <div class="sub">A light-field camera records rays by position AND direction. From one capture you can refocus, shift viewpoint, and read depth — all after the shot. Click the picture to refocus.</div>
+<section class="band"><div class="wrap">
+<h1>Light-field reconstruction from a real camera network</h1>
+<p class="lede">Instead of a lenslet array, a ring of separately calibrated cameras surrounds a stage, each with its own pose, focal length and exposure. A virtual camera you can place anywhere rebuilds its view by projecting into every camera: blending at a chosen focal plane, or sweeping depth planes to find where the cameras agree.</p>
+<div class="lab">
+ <div class="view" id="view"><div class="load" id="load">Loading the capture studio…</div><div class="hint" id="hint">Drag to look · WASD to walk · click the right monitor to pick a pixel</div></div>
+ <aside aria-label="Instrument panel">
+  <label class="ctl"><span>Camera network</span><select id="layout"><option value="ring">Ring, 16 cameras, 360°</option><option value="arc" selected>Arc, 12 cameras, 120°</option><option value="wall">Planar wall, 12 cameras</option></select></label>
+  <label class="ctl"><span>Reconstruction</span><select id="mode"><option value="0">Focal-plane blend (synthetic aperture)</option><option value="1" selected>Plane sweep: novel view</option><option value="2">Plane sweep: depth map</option><option value="3">Ground truth render</option></select></label>
+  <label class="ctl"><span>Focus depth</span><output id="oFocus"></output><input type="range" id="focus" min="0.5" max="4" step="0.01" value="1.5"></label>
+  <label class="ctl"><span>Aperture (max ray angle)</span><output id="oAng"></output><input type="range" id="ang" min="5" max="90" step="1" value="35"></label>
+  <label class="ctl"><span>Blend sharpness β</span><output id="oBeta"></output><input type="range" id="beta" min="0" max="60" step="1" value="12"></label>
+  <label class="cb"><input type="checkbox" id="robust" checked>Occlusion-robust matching (reference + best 2)</label>
+  <label class="ctl"><span>Depth planes</span><output id="oPlanes"></output><input type="range" id="planes" min="8" max="64" step="1" value="64"></label>
+  <h3>Virtual camera</h3>
+  <label class="ctl"><span>Azimuth</span><output id="oAz"></output><input type="range" id="az" min="-180" max="180" step="1" value="14"></label>
+  <label class="ctl"><span>Elevation</span><output id="oEl"></output><input type="range" id="el" min="-5" max="60" step="1" value="14"></label>
+  <label class="ctl"><span>Distance</span><output id="oDist"></output><input type="range" id="dist" min="0.8" max="3" step="0.01" value="1.5"></label>
+  <div class="row"><label class="ctl" style="flex:1 1 140px"><span>Snap to camera</span><select id="snap"></select></label><label class="cb"><input type="checkbox" id="follow">Follow my head</label></div>
+  <h3>Real-world faults</h3>
+  <label class="ctl"><span>Calibration error</span><output id="oCal"></output><input type="range" id="cal" min="0" max="100" step="1" value="0"></label>
+  <div class="row"><label class="cb"><input type="checkbox" id="col">Uncalibrated colour</label><label class="cb"><input type="checkbox" id="rays" checked>Trace rays</label><label class="cb"><input type="checkbox" id="anim">Animate</label></div>
+  <div class="row"><button class="pri" id="bVR">Enter VR</button><button id="bReset">Reset</button></div>
+  <div id="xrst">Checking for a headset…</div>
+  <div class="read" aria-live="polite"><span class="small">Picked pixel</span><b id="rHead">–</b><span id="rBody" class="small"></span></div>
+ </aside>
 </div>
+</div></section>
 
-<div id="panel" class="card">
-  <div id="phead"><b>Reconstruct</b><span class="chev">▾</span></div>
-  <div id="pbody">
-    <div class="sec"><h3>Mode</h3>
-      <div class="modes" id="modes"></div>
-    </div>
-    <div class="sec"><h3>Refocus</h3>
-      <div class="row"><label for="foc">Focus depth</label><input type="range" id="foc" min="0" max="100" value="10"><span class="rv" id="focV">front</span></div>
-      <div class="row"><label for="ap">Aperture</label><input type="range" id="ap" min="10" max="100" value="70"><span class="rv" id="apV">70%</span></div>
-    </div>
-    <div class="sec"><h3>Light field</h3>
-      <div class="row"><label for="views">Angular views</label><input type="range" id="views" min="3" max="7" step="2" value="5"><span class="rv" id="viewsV">5×5</span></div>
-      <div class="row"><label for="tAuto">Auto</label><label class="sw"><input type="checkbox" id="tAuto"><span></span></label></div>
-      <div class="row"><label for="tCap">Show capture optics</label><label class="sw"><input type="checkbox" id="tCap" checked><span></span></label></div>
-    </div>
+<section class="band" style="padding-top:0"><div class="wrap explain">
+ <div>
+  <div class="fig">
+   <svg viewBox="0 0 560 330" role="img" aria-label="Top view: cameras around a stage, a virtual camera, its pixel ray crossed by depth planes, and rays from the real cameras to the hypothesised point">
+    <g fill="none" stroke="currentColor" stroke-opacity=".25"><circle cx="280" cy="150" r="118" stroke-dasharray="4 4"/></g>
+    <g stroke="#c8371e" stroke-opacity=".35" stroke-width="1.2">
+     <line x1="226" y1="73" x2="340" y2="73"/><line x1="214" y1="101" x2="352" y2="101"/><line x1="202" y1="129" x2="364" y2="129"/><line x1="190" y1="157" x2="376" y2="157"/><line x1="178" y1="185" x2="388" y2="185"/>
+    </g>
+    <line x1="280" y1="300" x2="290" y2="60" stroke="#c8371e" stroke-width="2"/>
+    <circle cx="285" cy="157" r="26" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-opacity=".5"/>
+    <circle cx="286" cy="129" r="5" fill="#c8371e"/>
+    <g stroke="#c8371e" stroke-width="1.3"><line x1="170" y1="200" x2="286" y2="129"/><line x1="392" y1="200" x2="286" y2="129"/><line x1="200" y1="248" x2="286" y2="129"/></g>
+    <line x1="380" y1="252" x2="300" y2="170" stroke="#2f6fd0" stroke-width="1.3" stroke-dasharray="5 3"/>
+    <g fill="currentColor"><rect x="160" y="194" width="16" height="12" transform="rotate(-30 168 200)"/><rect x="384" y="194" width="16" height="12" transform="rotate(30 392 200)"/><rect x="192" y="242" width="16" height="12" transform="rotate(-40 200 248)"/><rect x="372" y="246" width="16" height="12" transform="rotate(40 380 252)"/>
+     <rect x="160" y="96" width="16" height="12" transform="rotate(30 168 102)"/><rect x="384" y="96" width="16" height="12" transform="rotate(-30 392 102)"/></g>
+    <path d="M280 300l-12 18h24z" fill="#c8371e"/>
+    <g font-family="Schibsted Grotesk,sans-serif" font-size="13" fill="currentColor">
+     <text x="300" y="318">virtual camera, one pixel ray</text><text x="400" y="80">depth planes d₁ … dₙ</text><text x="300" y="128">X(p, d)</text><text x="312" y="166">object</text>
+     <text x="14" y="214">calibrated camera i</text><text x="14" y="230">x = K [R | t] X</text><text x="400" y="276" fill="#2f6fd0">occluded: sees the</text><text x="400" y="292" fill="#2f6fd0">object, not X</text>
+    </g>
+   </svg>
   </div>
-</div>
+  <table class="stack" style="margin-top:18px"><thead><tr><th>Fault in a real network</th><th>What you see</th><th>Try it</th></tr></thead><tbody>
+   <tr><td>Calibration error in R, t</td><td>Double edges and ghosts; plane sweep finds the wrong depth</td><td>Calibration error slider</td></tr>
+   <tr><td>Exposure and white balance differ</td><td>Colour seams, noisy depth where cameras disagree in colour</td><td>Uncalibrated colour</td></tr>
+   <tr><td>Occlusion</td><td>Cameras that see another surface pull in the wrong colour and break plain variance matching</td><td>Blue rays; turn robust matching off</td></tr>
+   <tr><td>Wide, sparse baseline</td><td>Aliased, doubled blur instead of smooth bokeh</td><td>Focal-plane blend, wide aperture</td></tr>
+  </tbody></table>
+ </div>
+ <div>
+  <h2>The pipeline</h2>
+  <ol class="steps">
+   <li><strong>Calibrate</strong>Each camera gets intrinsics K<sub>i</sub> (focal length, centre) and extrinsics R<sub>i</sub>, t<sub>i</sub>, so P<sub>i</sub> = K<sub>i</sub>[R<sub>i</sub> | t<sub>i</sub>] maps any 3D point to its pixel.</li>
+   <li><strong>Capture in sync</strong>All cameras fire together. The left monitor shows the frames; a bar under each one shows its blending weight for the picked pixel.</li>
+   <li><strong>Hypothesise depth</strong>For each pixel p of the virtual camera, a depth d gives a 3D point X(p, d) on its ray.</li>
+   <li><strong>Project and blend</strong>Project X into every camera, sample its colour, and weight cameras by how closely their ray to X matches the virtual ray. Fixing d for all pixels is synthetic-aperture refocusing.</li>
+   <li><strong>Sweep and choose</strong>Repeat for many depths and keep the one where the cameras agree best. That yields a depth map and a novel view at once.</li>
+   <li><strong>Survive occlusion</strong>Plain variance fails where most cameras see something in front. The robust option compares each camera with a reference (the one closest to the virtual ray) and scores only the two best matches, so two agreeing cameras are enough.</li>
+  </ol>
+  <div class="eq">w<sub>i</sub> = exp(−β (1 − cos θ<sub>i</sub>)),&nbsp; θ<sub>i</sub> &lt; θ<sub>max</sub><br>E(p, d) = Σ<sub>i</sub> w<sub>i</sub> I<sub>i</sub>(P<sub>i</sub> X(p, d)) / Σ<sub>i</sub> w<sub>i</sub><br>d*(p) = argmin<sub>d</sub> Σ<sub>window</sub> Var<sub>i∈A</sub>[ I<sub>i</sub>(P<sub>i</sub> X(p, d)) ]&nbsp; or, robust: mean of the 2 smallest ‖I<sub>i</sub> − I<sub>ref</sub>‖²</div>
+  <p class="small">θ<sub>i</sub> is the angle at X between camera i's ray and the virtual ray. β = 0 blends every camera inside the aperture equally; large β keeps only the nearest cameras, as in unstructured lumigraph rendering.</p>
+ </div>
+</div></section>
 
-<div id="desc" class="card">
-  <h4 id="descTitle">Digital refocusing</h4>
-  <p id="descBody">Each sub-aperture is a slightly different viewpoint. Shift every sub-aperture image by an amount set by the chosen focal plane and add them: whatever lies at that depth lines up and is sharp, while everything else averages into blur. Change the shift and you refocus — after the photo was taken.</p>
-</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const view=$('#view');
+if(!window.THREE){$('#load').textContent='The 3D library did not load. Check the connection and reload.'}
+else{
+$('#load').remove();
+const now=()=>performance.now();
+const MAXC=16,TW=256,TH=192,TX=4,TY=4,RW=320,RH=240,DMIN=.4,DMAX=5;
+const SC=new THREE.Vector3(0,1.0,-3.0),TGT=SC.clone().add(new THREE.Vector3(0,.12,0));
+const P={robust:true,layout:'arc',mode:1,focus:1.5,ang:35,beta:12,planes:64,az:14,el:14,dist:1.5,follow:false,cal:0,col:false,rays:true,anim:false,sel:new THREE.Vector2(0,0)};
+/* ---------- renderer ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.xr.enabled=true;view.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x2a2724);
+const user=new THREE.Group();user.position.set(0,0,.7);scene.add(user);
+const camera=new THREE.PerspectiveCamera(70,1.6,.02,60);camera.rotation.order='YXZ';camera.position.set(0,1.6,0);user.add(camera);
+let yaw=0,pitch=-.1;
+const hemi=new THREE.HemisphereLight(0xffffff,0x6b655c,.85),sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(1.2,4,1.5);
+for(const l of[hemi,sun]){l.layers.enable(1);scene.add(l)}
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o));
+const room=new THREE.Mesh(new THREE.BoxGeometry(14,3.6,14),M(0x3a3632,{side:THREE.BackSide}));room.position.y=1.79;scene.add(room);
+const grid=new THREE.GridHelper(14,28,0x55504a,0x46423d);grid.position.y=.002;scene.add(grid);
+/* ---------- the stage (layer 1: what the cameras see) ---------- */
+const subj=[];
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function stex(draw,rx=1,ry=1){const c=document.createElement('canvas');c.width=c.height=256;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=8;return t}
+function sub(mesh,name,colorAt){mesh.layers.enable(1);mesh.userData.name=name;mesh.userData.colorAt=colorAt;scene.add(mesh);subj.push(mesh);return mesh}
+const PAL=['#e9e4dc','#c9a46a','#7a8f9e','#a85a48','#5f7a5a','#3a3a3a','#d7c9b0','#9b6f8e'];
+function mondrian(seed,n){const r=rng(seed);const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.fillStyle='#e9e4dc';x.fillRect(0,0,512,512);
+ for(let i=0;i<n;i++){x.fillStyle=PAL[Math.floor(r()*PAL.length)];const w=24+r()*110,h=24+r()*110;x.fillRect(r()*512-w/2,r()*512-h/2,w,h)}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.userData={ctx:x};return t}
+function texColor(t,uv){const rx=t.repeat.x,ry=t.repeat.y;const u=((uv.x*rx)%1+1)%1,v=((uv.y*ry)%1+1)%1;const d=t.userData.ctx.getImageData(Math.floor(u*511),Math.floor((1-v)*511),1,1).data;return(d[0]<<16)|(d[1]<<8)|d[2]}
+const wallTex=mondrian(11,260);wallTex.repeat.set(3,1);
+const wall=sub(new THREE.Mesh(new THREE.CylinderGeometry(2.7,2.7,2.6,96,1,true),M(0xffffff,{map:wallTex,side:THREE.BackSide})),'studio wall',uv=>texColor(wallTex,uv));
+wall.position.set(SC.x,1.3,SC.z);
+const floorTex=mondrian(23,220);floorTex.repeat.set(2,2);
+const sfloor=sub(new THREE.Mesh(new THREE.CircleGeometry(2.7,64),M(0xffffff,{map:floorTex})),'studio floor',uv=>texColor(floorTex,uv));
+sfloor.rotation.x=-Math.PI/2;sfloor.position.set(SC.x,.004,SC.z);
+const pedTex=stex(x=>{x.fillStyle='#d8d2c8';x.fillRect(0,0,256,256);x.fillStyle='#6e675d';for(let i=0;i<16;i++)x.fillRect(i*16,0,6,256)},2,1);
+const ped=sub(new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.8,64),M(0xffffff,{map:pedTex})),'pedestal',uv=>(Math.floor(uv.x*32*2.67)%2?0xd8d2c8:0x6e675d));ped.position.set(SC.x,.4,SC.z);
+const ptop=sub(new THREE.Mesh(new THREE.CircleGeometry(.5,64),M(0xffffff,{map:stex(x=>{for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=(i+j)%2?'#f1ede6':'#2b2b2b';x.fillRect(i*32,j*32,32,32)}})})),'pedestal top',uv=>((Math.floor(uv.x*8)+Math.floor(uv.y*8))%2?0xf1ede6:0x2b2b2b));
+ptop.rotation.x=-Math.PI/2;ptop.position.set(SC.x,.801,SC.z);
+const sph=sub(new THREE.Mesh(new THREE.SphereGeometry(.09,48,32),M(0xd8322a,{roughness:.35})),'red sphere',()=>0xd8322a);
+const cub=sub(new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.16),M(0x2f9e5b)),'green cube',()=>0x2f9e5b);
+const knot=sub(new THREE.Mesh(new THREE.TorusKnotGeometry(.1,.03,140,16),M(0x2f63d8,{roughness:.4})),'blue knot',()=>0x2f63d8);
+const post=sub(new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.5,24),M(0xe0a020)),'yellow post',()=>0xe0a020);
+const cone=sub(new THREE.Mesh(new THREE.ConeGeometry(.08,.22,40),M(0x8a4fc4)),'purple cone',()=>0x8a4fc4);
+function place(t){const y=.8;sph.position.set(SC.x-.16+.06*Math.sin(t*.8),y+.09,SC.z+.14);cub.position.set(SC.x+.17,y+.08,SC.z-.06);cub.rotation.set(0,t*.5+.5,0);
+ knot.position.set(SC.x-.08,y+.27,SC.z-.2);knot.rotation.set(t*.4,t*.3,0);post.position.set(SC.x+.02+.1*Math.sin(t*.5),y+.25,SC.z+.03);cone.position.set(SC.x+.24,y+.11,SC.z+.24)}
+place(0);
+/* ---------- camera network ---------- */
+const net=[];const netG=new THREE.Group();scene.add(netG);
+function buildNet(){netG.clear();net.length=0;const r=rng(7);const pos=[];
+ if(P.layout==='ring')for(let i=0;i<16;i++){const a=i/16*Math.PI*2;pos.push(new THREE.Vector3(SC.x+Math.sin(a)*1.75,i%2?1.55:1.2,SC.z+Math.cos(a)*1.75))}
+ else if(P.layout==='arc')for(let i=0;i<12;i++){const a=(-60+(i%6)*24)*Math.PI/180;pos.push(new THREE.Vector3(SC.x+Math.sin(a)*1.75,i<6?1.18:1.62,SC.z+Math.cos(a)*1.75))}
+ else for(let i=0;i<12;i++)pos.push(new THREE.Vector3(SC.x-.45+(i%4)*.3,1.0+Math.floor(i/4)*.3,SC.z+1.7));
+ pos.forEach((p,i)=>{const fov=42*(1+(r()-.5)*.12);const c=new THREE.PerspectiveCamera(fov,4/3,.05,12);c.layers.set(1);
+  c.position.copy(p).add(new THREE.Vector3((r()-.5)*.06,(r()-.5)*.06,(r()-.5)*.06));c.lookAt(TGT.clone().add(new THREE.Vector3((r()-.5)*.12,(r()-.5)*.08,(r()-.5)*.12)));c.updateMatrixWorld();c.updateProjectionMatrix();
+  const pertT=new THREE.Vector3(r()-.5,r()-.5,r()-.5).normalize(),pertA=new THREE.Vector3(r()-.5,r()-.5,r()-.5).normalize();
+  const gain=new THREE.Vector3(.72+r()*.56,.72+r()*.56,.72+r()*.56);const gm=(gain.x+gain.y+gain.z)/3;gain.multiplyScalar((.75+r()*.5)/gm);
+  const vis=new THREE.Group();vis.position.copy(c.position);vis.quaternion.copy(c.quaternion);netG.add(vis);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(.07,.05,.06),M(0x1a1a1a));body.position.z=.03;vis.add(body);
+  const lens=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.03,20),M(0x333333));lens.rotation.x=Math.PI/2;lens.position.z=-.012;vis.add(lens);
+  const h=Math.tan(fov*Math.PI/360)*.2,w=h*4/3;const fr=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([[-w,-h],[w,-h],[w,h],[-w,h]].flatMap(([x,y],k,a)=>[new THREE.Vector3(0,0,0),new THREE.Vector3(x,y,-.2),new THREE.Vector3(x,y,-.2),new THREE.Vector3(a[(k+1)%4][0],a[(k+1)%4][1],-.2)])),new THREE.LineBasicMaterial({color:0x8a857d}));vis.add(fr);
+  const tag=label(.12,.06,true);tag.position.set(0,.06,.03);tag.userData.set('C'+(i+1));vis.add(tag);
+  net.push({cam:c,pertT,pertA,gain,fr,i})});
+ U.NC.value=net.length;
+ $('#snap').innerHTML='<option value="">Choose…</option>'+net.map((_,i)=>`<option value="${i}">C${i+1}</option>`).join('');
+ mosaicTags.userData.draw()}
+/* ---------- render targets & shaders ---------- */
+const atlas=new THREE.WebGLRenderTarget(TW*TX,TH*TY,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+const recon=new THREE.WebGLRenderTarget(RW,RH,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+const gt=new THREE.WebGLRenderTarget(RW*2,RH*2,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+const arr=(n,f)=>Array.from({length:n},f);
+const U={atlas:{value:atlas.texture},VP:{value:arr(MAXC,()=>new THREE.Matrix4())},C:{value:arr(MAXC,()=>new THREE.Vector3())},G:{value:arr(MAXC,()=>new THREE.Vector3(1,1,1))},NC:{value:0},tiles:{value:new THREE.Vector2(TX,TY)},
+ vInv:{value:new THREE.Matrix4()},V:{value:new THREE.Vector3()},Fw:{value:new THREE.Vector3()},Rt:{value:new THREE.Vector3()},Up:{value:new THREE.Vector3()},pxa:{value:2*Math.tan(23*Math.PI/180)/RH},dref:{value:1.5},robust:{value:1},focusD:{value:1.5},dmin:{value:DMIN},dmax:{value:DMAX},beta:{value:12},cosMax:{value:.5},planes:{value:40},mode:{value:1},
+ W:{value:arr(MAXC,()=>0)},PP:{value:arr(MAXC,()=>new THREE.Vector2(-1,-1))}};
+const COMMON=`#define MAXC 16
+uniform sampler2D atlas;uniform mat4 VP[MAXC];uniform vec3 C[MAXC];uniform vec3 G[MAXC];uniform float NC;uniform vec2 tiles;varying vec2 vUv;
+vec2 tileOf(float i){return vec2(mod(i,tiles.x),tiles.y-1.-floor(i/tiles.x));}
+vec3 samp(int i,vec2 t){t=clamp(t,vec2(.003),vec2(.997));return texture2D(atlas,(tileOf(float(i))+t)/tiles).rgb*G[i];}`;
+const VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+const reconMat=new THREE.ShaderMaterial({uniforms:U,vertexShader:VS,depthTest:false,fragmentShader:COMMON+`
+uniform mat4 vInv;uniform vec3 V,Fw,Rt,Up;uniform float pxa,dref,robust;uniform float focusD,dmin,dmax,beta,cosMax,planes;uniform int mode;
+vec3 rayDir(vec2 n){vec4 a=vInv*vec4(n,-1.,1.);vec4 b=vInv*vec4(n,1.,1.);return normalize(b.xyz/b.w-a.xyz/a.w);}
+float wt(int i,vec3 X){float c=dot(normalize(X-C[i]),normalize(X-V));if(c<cosMax)return 0.;return exp(-beta*(1.-c));}
+bool proj(int i,vec3 X,out vec2 t){vec4 p=VP[i]*vec4(X,1.);if(p.w<=0.)return false;vec2 n=p.xy/p.w;if(abs(n.x)>=1.||abs(n.y)>=1.)return false;t=n*.5+.5;return true;}
+void main(){vec3 d=rayDir(vUv*2.-1.);float dz=dot(d,Fw);
+ if(mode==0){vec3 X=V+d*(focusD/dz);vec3 acc=vec3(0.);float w=0.;
+  for(int i=0;i<MAXC;i++){if(float(i)>=NC)break;float wi=wt(i,X);if(wi<=0.)continue;vec2 t;if(!proj(i,X,t))continue;acc+=samp(i,t)*wi;w+=wi;}
+  gl_FragColor=vec4(w>0.?acc/w:vec3(.04),clamp((focusD-dmin)/(dmax-dmin),0.,1.));return;}
+ float best=1e9,bd=dmax;vec3 bc=vec3(.04);vec3 Xr=V+d*(dref/dz);float wr[MAXC];float tot=0.;int ref=-1;float wmax=0.;
+ for(int i=0;i<MAXC;i++){wr[i]=float(i)<NC?wt(i,Xr):0.;if(wr[i]>0.)tot+=1.;if(wr[i]>wmax){wmax=wr[i];ref=i;}}
+ for(int k=0;k<64;k++){if(float(k)>=planes)break;if(ref<0)break;float D=1./mix(1./dmin,1./dmax,float(k)/(planes-1.));vec3 X=V+d*(D/dz);
+  vec3 o1=Rt*(D*pxa*2.5),o2=Up*(D*pxa*2.5);vec2 r0,r1,r2;if(!proj(ref,X,r0)||!proj(ref,X+o1,r1)||!proj(ref,X+o2,r2))continue;
+  vec3 q0=samp(ref,r0),q1=samp(ref,r1),q2=samp(ref,r2);
+  float e1=1e9,e2=1e9,es=0.,cnt=0.;vec3 c1b=q0,c2b=q0,m0=q0*wr[ref];float w=wr[ref];
+  for(int i=0;i<MAXC;i++){if(float(i)>=NC)break;if(i==ref)continue;float wi=wr[i];if(wi<=0.)continue;vec2 t,t1,t2;if(!proj(i,X,t)||!proj(i,X+o1,t1)||!proj(i,X+o2,t2))continue;
+   vec3 c0=samp(i,t);vec3 d0=c0-q0,d1=samp(i,t1)-q1,d2=samp(i,t2)-q2;float e=(dot(d0,d0)+dot(d1,d1)+dot(d2,d2))/9.;
+   es+=e;cnt+=1.;m0+=c0*wi;w+=wi;if(e<e1){e2=e1;c2b=c1b;e1=e;c1b=c0;}else if(e<e2){e2=e;c2b=c0;}}
+  if(cnt<1.)continue;float cost;vec3 col;
+  if(robust>.5){float n2=min(cnt,2.);cost=(e1+(cnt>1.?e2:e1))/2.+.02*(2.-n2);col=(q0+c1b+(cnt>1.?c2b:c1b))/3.;}
+  else{cost=es/cnt+.08*(tot-1.-cnt)/max(tot,1.);col=m0/w;}
+  if(cost<best){best=cost;bd=D;bc=col;}}
+ float a=clamp((bd-dmin)/(dmax-dmin),0.,1.);
+ if(mode==2){float q=pow(1.-a,1.6);gl_FragColor=vec4(mix(vec3(.04,.06,.16),vec3(1.,.86,.42),q)*(best>.5e9?.2:1.),a);}else gl_FragColor=vec4(bc,a);}`});
+const quadScene=new THREE.Scene(),quadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);quadScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),reconMat));
+const mosaicMat=new THREE.ShaderMaterial({uniforms:U,vertexShader:VS,fragmentShader:COMMON+`
+uniform float W[MAXC];uniform vec2 PP[MAXC];
+void main(){vec2 g=vUv*tiles;vec2 ij=floor(g);vec2 f=fract(g);float fi=ij.x+(tiles.y-1.-ij.y)*tiles.x;int i=int(fi+.5);vec3 col=vec3(.08);
+ if(fi<NC){col=samp(i,f);float w=W[i];if(w<=0.)col*=.32;
+  vec2 pp=PP[i];if(pp.x>=0.){float r=length((f-pp)*vec2(4.,3.));if(r>.055&&r<.08)col=vec3(1.,.36,.2);}
+  if(f.y<.05&&f.x<w)col=vec3(1.,.36,.2);}
+ float e=min(min(f.x,f.y),min(1.-f.x,1.-f.y));if(e<.008)col=vec3(.02);gl_FragColor=vec4(col,1.);}`});
+const screenMat=new THREE.MeshBasicMaterial({map:recon.texture});
+/* ---------- labels and monitors ---------- */
+function label(w,h,center){const c=document.createElement('canvas');c.width=Math.round(w*700);c.height=Math.round(h*700);const ctx=c.getContext('2d');const t=new THREE.CanvasTexture(c);t.anisotropy=4;
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));
+ m.userData.set=(a,b)=>{ctx.clearRect(0,0,c.width,c.height);ctx.textAlign=center?'center':'left';const x=center?c.width/2:4;ctx.fillStyle='#fff';ctx.font=`700 ${Math.round(c.height*(b?.42:.75))}px "Schibsted Grotesk", sans-serif`;ctx.fillText(a,x,c.height*(b?.45:.78));
+  if(b){ctx.fillStyle='#c9c3ba';ctx.font=`${Math.round(c.height*.3)}px "Schibsted Grotesk", sans-serif`;ctx.fillText(b,x,c.height*.9)}t.needsUpdate=true};return m}
+const pickables=[];
+function monitor(mat,x,rotY){const g=new THREE.Group();g.position.set(x,1.7,-1.55);g.rotation.y=rotY;scene.add(g);
+ const fr=new THREE.Mesh(new THREE.BoxGeometry(1.26,.96,.03),M(0x111111));fr.position.z=-.02;g.add(fr);
+ const s=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.9),mat);g.add(s);const lb=label(1.26,.16);lb.position.set(0,.57,0);g.add(lb);return{g,s,lb}}
+const left=monitor(mosaicMat,-1.4,.55),right=monitor(screenMat,1.4,-.55);
+const mosaicTags=(()=>{const c=document.createElement('canvas');c.width=1200;c.height=900;const ctx=c.getContext('2d');const t=new THREE.CanvasTexture(c);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.9),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));m.position.z=.002;left.g.add(m);
+ m.userData.draw=()=>{ctx.clearRect(0,0,1200,900);ctx.font='600 30px "Schibsted Grotesk", sans-serif';for(let i=0;i<net.length;i++){const x=(i%TX)*300,y=Math.floor(i/TX)*225;ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(x+8,y+8,64,38);ctx.fillStyle='#fff';ctx.fillText('C'+(i+1),x+16,y+38)}t.needsUpdate=true};return m})();
+right.s.userData.act=(src,h)=>{if(h.uv){P.sel.set(h.uv.x*2-1,h.uv.y*2-1);dirty=true}};pickables.push(right.s);
+const marker=new THREE.Mesh(new THREE.RingGeometry(.014,.022,28),new THREE.MeshBasicMaterial({color:0xff5a36,depthTest:false}));marker.renderOrder=5;right.g.add(marker);marker.position.z=.003;
+/* ---------- virtual camera ---------- */
+const vcam=new THREE.PerspectiveCamera(46,4/3,.05,12);vcam.layers.set(1);
+const vVis=new THREE.Group();scene.add(vVis);
+{const h=Math.tan(23*Math.PI/180)*.3,w=h*4/3;const pts=[[-w,-h],[w,-h],[w,h],[-w,h]].flatMap(([x,y],k,a)=>[new THREE.Vector3(),new THREE.Vector3(x,y,-.3),new THREE.Vector3(x,y,-.3),new THREE.Vector3(a[(k+1)%4][0],a[(k+1)%4][1],-.3)]);
+ vVis.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xff5a36})));
+ const b=new THREE.Mesh(new THREE.BoxGeometry(.08,.06,.07),M(0xc8371e));b.position.z=.035;vVis.add(b);const tg=label(.3,.06,true);tg.position.set(0,.07,.04);tg.userData.set('virtual camera');vVis.add(tg)}
+function placeVcam(){if(P.follow){camera.updateMatrixWorld();camera.getWorldPosition(vcam.position);camera.getWorldQuaternion(vcam.quaternion)}
+ else{const a=P.az*Math.PI/180,e=P.el*Math.PI/180;vcam.position.set(TGT.x+Math.sin(a)*Math.cos(e)*P.dist,TGT.y+Math.sin(e)*P.dist,TGT.z+Math.cos(a)*Math.cos(e)*P.dist);vcam.lookAt(TGT)}
+ vcam.updateMatrixWorld();vVis.position.copy(vcam.position);vVis.quaternion.copy(vcam.quaternion);vVis.visible=!P.follow}
+/* ---------- calibration (believed) and uniforms ---------- */
+const believed=[];const tq=new THREE.Quaternion(),tm=new THREE.Matrix4();
+function updateCalib(){const eT=P.cal/100*.02,eR=P.cal/100*1.5*Math.PI/180;believed.length=0;
+ net.forEach((n,i)=>{const pos=n.cam.position.clone().addScaledVector(n.pertT,eT);const q=n.cam.quaternion.clone().multiply(tq.setFromAxisAngle(n.pertA,eR));
+  const world=tm.clone().compose(pos,q,new THREE.Vector3(1,1,1));const VPm=n.cam.projectionMatrix.clone().multiply(world.clone().invert());
+  U.VP.value[i].copy(VPm);U.C.value[i].copy(pos);U.G.value[i].copy(P.col?n.gain:new THREE.Vector3(1,1,1));believed.push({pos,VP:VPm})})}
+/* ---------- capture & reconstruct ---------- */
+function offscreen(fn){const xrOn=renderer.xr.enabled;renderer.xr.enabled=false;fn();renderer.setRenderTarget(null);renderer.xr.enabled=xrOn}
+function capture(){offscreen(()=>{net.forEach((n,i)=>{const x=(i%TX)*TW,y=(TY-1-Math.floor(i/TX))*TH;atlas.viewport.set(x,y,TW,TH);atlas.scissor.set(x,y,TW,TH);atlas.scissorTest=true;renderer.setRenderTarget(atlas);renderer.render(scene,n.cam)})})}
+const pix=new Uint8Array(4);let estDepth=null;
+function reconstruct(){placeVcam();const pv=vcam.projectionMatrix.clone().multiply(vcam.matrixWorldInverse);U.vInv.value.copy(pv).invert();U.V.value.copy(vcam.position);vcam.getWorldDirection(U.Fw.value);U.Rt.value.set(1,0,0).applyQuaternion(vcam.quaternion);U.Up.value.set(0,1,0).applyQuaternion(vcam.quaternion);U.dref.value=Math.max(.6,TGT.clone().sub(vcam.position).dot(U.Fw.value));
+ U.focusD.value=P.focus;U.beta.value=P.beta;U.cosMax.value=Math.cos(P.ang*Math.PI/180);U.planes.value=P.planes;U.mode.value=Math.min(P.mode,2);U.robust.value=P.robust?1:0;
+ offscreen(()=>{renderer.setRenderTarget(recon);renderer.render(quadScene,quadCam);
+  const px=Math.min(RW-1,Math.max(0,Math.round((P.sel.x+1)/2*RW))),py=Math.min(RH-1,Math.max(0,Math.round((P.sel.y+1)/2*RH)));
+  renderer.readRenderTargetPixels(recon,px,py,1,1,pix);estDepth=DMIN+pix[3]/255*(DMAX-DMIN);
+  if(P.mode===3){renderer.setRenderTarget(gt);renderer.render(scene,vcam)}});
+ screenMat.map=P.mode===3?gt.texture:recon.texture;screenMat.needsUpdate=true;marker.position.set(P.sel.x*.6,P.sel.y*.45,.003)}
+/* ---------- rays to the reconstructed point ---------- */
+const MAXR=MAXC*2;const rayPos=new Float32Array(MAXR*6),rayCol=new Float32Array(MAXR*6);const rayGeo=new THREE.BufferGeometry();
+rayGeo.setAttribute('position',new THREE.BufferAttribute(rayPos,3));rayGeo.setAttribute('color',new THREE.BufferAttribute(rayCol,3));
+const rays=new THREE.LineSegments(rayGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.9}));rays.frustumCulled=false;scene.add(rays);
+const dots=new THREE.InstancedMesh(new THREE.SphereGeometry(.009,10,8),new THREE.MeshBasicMaterial(),MAXC+1);dots.frustumCulled=false;scene.add(dots);for(let i=0;i<=MAXC;i++)dots.setColorAt(i,new THREE.Color(1,1,1));
+const xMark=new THREE.Mesh(new THREE.SphereGeometry(.016,16,12),new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false}));xMark.renderOrder=4;scene.add(xMark);
+const rc=new THREE.Raycaster();const col=new THREE.Color(),mat4=new THREE.Matrix4();
+function firstSubj(o,d){rc.set(o,d);rc.far=12;return rc.intersectObjects(subj,false)[0]||null}
+let read={};
+function updateRays(){scene.updateMatrixWorld();const pv=vcam.projectionMatrix.clone().multiply(vcam.matrixWorldInverse).invert();
+ const a=new THREE.Vector3(P.sel.x,P.sel.y,-1).applyMatrix4(pv),b=new THREE.Vector3(P.sel.x,P.sel.y,1).applyMatrix4(pv);const dir=b.sub(a).normalize();const fw=vcam.getWorldDirection(new THREE.Vector3());
+ const truth=firstSubj(vcam.position,dir);const trueD=truth?truth.distance*dir.dot(fw):null;
+ const D=P.mode===0?P.focus:P.mode===3?(trueD??P.focus):estDepth;const X=vcam.position.clone().addScaledVector(dir,D/dir.dot(fw));
+ xMark.position.copy(X);const cosMax=Math.cos(P.ang*Math.PI/180);let n=0,k=0,ws=[],occl=0,sumW=0;
+ const toV=X.clone().sub(vcam.position).normalize();
+ net.forEach((c,i)=>{const bl=believed[i];const cc=X.clone().sub(bl.pos).normalize().dot(toV);let w=cc<cosMax?0:Math.exp(-P.beta*(1-cc));
+  const p=new THREE.Vector4(X.x,X.y,X.z,1).applyMatrix4(bl.VP);let pp=[-1,-1];if(p.w>0&&Math.abs(p.x/p.w)<1&&Math.abs(p.y/p.w)<1)pp=[(p.x/p.w+1)/2,(p.y/p.w+1)/2];else w=0;
+  U.PP.value[i].set(pp[0],pp[1]);ws.push(w);sumW+=w;
+  const cp=c.cam.position,d2=X.clone().sub(cp),L=d2.length();d2.normalize();const h=firstSubj(cp,d2);const occ=!!(h&&h.distance<L-.03&&h.point.distanceTo(X)>.06);
+  c.fr.material.color.setHex(w>0?(occ?0x4f8fff:0xff5a36):0x8a857d);
+  if(w>0){if(occ)occl++;const end=occ?h.point:X;const cl=occ?col.setHex(0x4f8fff):col.setHex(0xff5a36).lerp(new THREE.Color(0x5a3a30),1-Math.min(1,w/ (Math.max(...ws)||1)));
+   rayPos.set([cp.x,cp.y,cp.z,end.x,end.y,end.z],n*6);rayCol.set([cl.r,cl.g,cl.b,cl.r,cl.g,cl.b],n*6);n++;
+   if(h){mat4.makeTranslation(h.point.x,h.point.y,h.point.z);dots.setMatrixAt(k,mat4);dots.setColorAt(k,col.setHex(h.object.userData.colorAt(h.uv||new THREE.Vector2())));k++}}});
+ const mw=Math.max(...ws,1e-9);ws.forEach((w,i)=>U.W.value[i]=w/mw);for(let i=net.length;i<MAXC;i++){U.W.value[i]=0;U.PP.value[i].set(-1,-1)}
+ rayGeo.setDrawRange(0,n*2);rayGeo.attributes.position.needsUpdate=rayGeo.attributes.color.needsUpdate=true;dots.count=k;dots.instanceMatrix.needsUpdate=true;if(dots.instanceColor)dots.instanceColor.needsUpdate=true;
+ const used=ws.filter(w=>w>0).length;const top=ws.map((w,i)=>[w,i]).filter(x=>x[0]>0).sort((p,q)=>q[0]-p[0]).slice(0,4).map(([w,i])=>`C${i+1} ${Math.round(w/sumW*100)}%`).join(', ');
+ read={truth,trueD,D,used,occl,top};}
+function readout(){const r=read;const name=r.truth?r.truth.object.userData.name:'nothing';
+ const err=r.trueD!=null&&P.mode!==3?Math.abs(r.D-r.trueD)*1000:null;
+ const modeTxt=['focal plane at','estimated depth','estimated depth','true depth'][P.mode];
+ $('#rHead').textContent=`${name} · ${modeTxt} ${r.D.toFixed(2)} m`+(err!=null?` · ${P.mode===0?'off focus by':'error'} ${err<10?err.toFixed(1):Math.round(err)} mm`:'');
+ const b=$('#rBody');b.textContent='';b.append(`True depth ${r.trueD!=null?r.trueD.toFixed(2)+' m':'none'}. ${r.used} camera${r.used===1?'':'s'} blended${r.top?': '+r.top:''}. `);
+ if(r.occl){const s=document.createElement('span');s.className='occ';s.textContent=`${r.occl} of them ${r.occl===1?'is':'are'} occluded (blue rays) and add the wrong colour.`;b.append(s)}
+ else b.append('None occluded.');
 
-<script id="appcode">
-"use strict";
-(function(){
-  const cv=document.getElementById('cv'); const ctx=cv.getContext('2d'); const $=id=>document.getElementById(id);
-
-  // ---------- layered scene (each layer = a depth = a disparity) ----------
-  const CW=480, CH=320;
-  const LAYERS=[
-    {name:'background', d:0.0,  depthCol:'#3a6ea5'},
-    {name:'tree',       d:0.55, depthCol:'#37a06a'},
-    {name:'flower',     d:1.15, depthCol:'#d94f4f'}
-  ];
-  function newC(){ const c=document.createElement('canvas'); c.width=CW; c.height=CH; return c; }
-  const bg=newC(), mid=newC(), fg=newC(), dMidC=newC(), dFgC=newC();
-  (function build(){
-    // background: sky + hills + sun
-    let x=bg.getContext('2d');
-    const sky=x.createLinearGradient(0,0,0,CH); sky.addColorStop(0,'#8fc0f0'); sky.addColorStop(.7,'#cfe4f7'); sky.addColorStop(1,'#e9f2f7');
-    x.fillStyle=sky; x.fillRect(0,0,CW,CH);
-    x.fillStyle='#ffe9a8'; x.beginPath(); x.arc(CW*0.8,CH*0.24,34,0,7); x.fill();
-    x.fillStyle='#9fb7cf'; x.beginPath(); x.moveTo(0,CH*0.62); x.lineTo(CW*0.3,CH*0.42); x.lineTo(CW*0.6,CH*0.62); x.lineTo(CW*0.85,CH*0.46); x.lineTo(CW,CH*0.6); x.lineTo(CW,CH); x.lineTo(0,CH); x.closePath(); x.fill();
-    x.fillStyle='#c7d6b0'; x.fillRect(0,CH*0.66,CW,CH*0.34);
-    // grid texture on ground for parallax reference
-    x.strokeStyle='rgba(120,140,110,0.4)'; x.lineWidth=1;
-    for(let i=0;i<10;i++){ x.beginPath(); x.moveTo(0,CH*0.7+i*8); x.lineTo(CW,CH*0.7+i*8); x.stroke(); }
-
-    // mid: a tree
-    x=mid.getContext('2d');
-    x.fillStyle='#6b4a2c'; x.fillRect(CW*0.34,CH*0.42,20,CH*0.32);
-    x.fillStyle='#3f8a4e'; x.beginPath(); x.arc(CW*0.355,CH*0.4,58,0,7); x.fill();
-    x.fillStyle='#4f9e5c'; x.beginPath(); x.arc(CW*0.32,CH*0.36,40,0,7); x.fill(); x.beginPath(); x.arc(CW*0.40,CH*0.44,44,0,7); x.fill();
-    // depth silhouette for tree
-    let dx=dMidC.getContext('2d'); dx.fillStyle=LAYERS[1].depthCol;
-    dx.fillRect(CW*0.34,CH*0.42,20,CH*0.32); dx.beginPath(); dx.arc(CW*0.355,CH*0.4,58,0,7); dx.fill();
-
-    // fg: a flower (closest)
-    x=fg.getContext('2d');
-    const fx=CW*0.66, fy=CH*0.62;
-    x.strokeStyle='#3f8a4e'; x.lineWidth=8; x.beginPath(); x.moveTo(fx,fy+70); x.lineTo(fx,fy); x.stroke();
-    x.fillStyle='#d94f4f'; for(let k=0;k<6;k++){ const a=k/6*Math.PI*2; x.beginPath(); x.ellipse(fx+Math.cos(a)*26,fy+Math.sin(a)*26,16,26,a,0,7); x.fill(); }
-    x.fillStyle='#ffcf5c'; x.beginPath(); x.arc(fx,fy,18,0,7); x.fill();
-    let fxc=dFgC.getContext('2d'); fxc.fillStyle=LAYERS[2].depthCol;
-    for(let k=0;k<6;k++){ const a=k/6*Math.PI*2; fxc.beginPath(); fxc.ellipse(fx+Math.cos(a)*26,fy+Math.sin(a)*26,16,26,a,0,7); fxc.fill(); }
-    fxc.beginPath(); fxc.arc(fx,fy,18,0,7); fxc.fill();
-    fxc.strokeStyle=LAYERS[2].depthCol; fxc.lineWidth=8; fxc.beginPath(); fxc.moveTo(fx,fy+70); fxc.lineTo(fx,fy); fxc.stroke();
-  })();
-  const layerCanvas={background:bg, tree:mid, flower:fg};
-
-  // ---------- state ----------
-  const S={ mode:'refocus', foc:0.1, ap:0.7, views:5, auto:false, showCap:true, u:0, v:0, phase:0 };
-  const MODES=[['refocus','Refocus'],['view','Viewpoint'],['allfocus','All-in-focus'],['depth','Depth map'],['grid','Sub-aperture grid']];
-  const DESC={
-    refocus:['Digital refocusing','Each sub-aperture is a slightly different viewpoint. Shift every sub-aperture image by an amount set by the chosen focal plane and add them: whatever lies at that depth lines up sharply, everything else averages into blur. Slide (or click the picture) to refocus.'],
-    view:['Viewpoint / parallax','Pick a single sub-aperture — one direction of rays — and you get one viewpoint. Move it and near things shift more than far things: motion parallax, recovered from one capture. Drag the picture.'],
-    allfocus:['All-in-focus (EDOF)','Combine each object at its own best focus and everything is sharp at once — an extended depth of field a normal camera cannot get in one exposure.'],
-    depth:['Depth map','Because disparity across the sub-apertures encodes distance, the light field yields a per-pixel depth map — near in red, far in blue.'],
-    grid:['The light field','This is the raw material: an array of sub-aperture images, one per ray direction (u,v). All reconstructions are combinations of these.']
-  };
-  const modesWrap=$('modes'); const mBtns={};
-  MODES.forEach(([k,nm])=>{ const b=document.createElement('button'); b.className='m'; b.textContent=nm; b.addEventListener('click',()=>setMode(k)); modesWrap.appendChild(b); mBtns[k]=b; });
-  function setMode(k){ S.mode=k; Object.keys(mBtns).forEach(x=>mBtns[x].classList.toggle('sel',x===k)); $('descTitle').textContent=DESC[k][0]; $('descBody').textContent=DESC[k][1]; }
-  function bindR(id,vid,fmt,fn){const e=$(id),v=$(vid);const u=()=>{fn(parseFloat(e.value));v.textContent=fmt(parseFloat(e.value));};e.addEventListener('input',u);u();}
-  bindR('foc','focV',x=>x<20?'front':x<70?'mid':'back',x=>S.foc=x/100*1.2);
-  bindR('ap','apV',x=>x+'%',x=>S.ap=x/100);
-  bindR('views','viewsV',x=>x+'×'+x,x=>S.views=x);
-  function bindT(id,fn){const e=$(id);const u=()=>fn(e.checked);e.addEventListener('change',u);u();}
-  bindT('tAuto',v=>S.auto=v); bindT('tCap',v=>S.showCap=v);
-  $('phead').addEventListener('click',()=>$('panel').classList.toggle('collapsed'));
-  setMode('refocus');
-
-  // ---------- resize ----------
-  let W=0,H=0,DPR=1;
-  function resize(){ DPR=Math.min(window.devicePixelRatio||1,2); W=window.innerWidth;H=window.innerHeight;
-    cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0); }
-  window.addEventListener('resize',resize); resize();
-
-  function photoRect(){ const rw=Math.min(W*0.6, H*0.62*1.5); const rh=rw*2/3; return {rx:(W-rw)/2, ry:H*0.13, rw, rh}; }
-
-  // ---------- draw one viewpoint (u,v) into a rect ----------
-  function drawView(u,v,rx,ry,rw,rh,md){
-    const M=Math.max(rw,rh)*0.06;
-    ctx.save(); ctx.beginPath(); ctx.rect(rx,ry,rw,rh); ctx.clip();
-    LAYERS.forEach(L=>{ const dx=u*L.d*M, dy=v*L.d*M;
-      const src = md==='depth' ? (L.name==='background'?null:(L.name==='tree'?dMidC:dFgC)) : layerCanvas[L.name];
-      if(md==='depth' && L.name==='background'){ ctx.fillStyle=L.depthCol; ctx.fillRect(rx-M,ry-M,rw+2*M,rh+2*M); return; }
-      ctx.drawImage(src, rx-M+dx, ry-M+dy, rw+2*M, rh+2*M);
-    });
-    ctx.restore();
-  }
-  // ---------- refocus: shift-and-add over sub-apertures ----------
-  function drawRefocus(s,rx,ry,rw,rh){
-    const N=S.views, M=Math.max(rw,rh)*0.06*S.ap*(N)/ (N); const half=(N-1)/2; const inv=1/(N*N);
-    ctx.save(); ctx.beginPath(); ctx.rect(rx,ry,rw,rh); ctx.clip();
-    ctx.fillStyle='#000'; ctx.fillRect(rx,ry,rw,rh);
-    ctx.globalAlpha=inv;
-    for(let iu=0;iu<N;iu++) for(let iv=0;iv<N;iv++){
-      const u=(iu-half)/half, v=(iv-half)/half;
-      LAYERS.forEach(L=>{ const k=(L.d - s); const dx=u*k*Math.max(rw,rh)*0.06*S.ap, dy=v*k*Math.max(rw,rh)*0.06*S.ap;
-        ctx.drawImage(layerCanvas[L.name], rx-M+dx, ry-M+dy, rw+2*M, rh+2*M); });
-    }
-    ctx.globalAlpha=1; ctx.restore();
-  }
-
-  function frameBorder(rx,ry,rw,rh,label){ ctx.save(); ctx.strokeStyle='rgba(120,160,200,0.5)'; ctx.lineWidth=2; ctx.strokeRect(rx,ry,rw,rh); ctx.restore();
-    ctx.save(); ctx.fillStyle='#9fb0c3'; ctx.font='12px sans-serif'; ctx.textAlign='left'; ctx.fillText(label, rx, ry-8); ctx.restore(); }
-
-  // ---------- capture optics diagram ----------
-  function drawCapture(){
-    const x0=W*0.03, y0=H*0.62, w=W*0.22, h=H*0.24; if(x0+w>W*0.4) return;
-    ctx.save(); ctx.fillStyle='rgba(12,16,22,0.6)'; ctx.strokeStyle='var(--line)'; ctx.fillRect(x0,y0,w,h);
-    ctx.strokeStyle='rgba(60,72,90,0.9)'; ctx.strokeRect(x0,y0,w,h); ctx.restore();
-    const cy=y0+h/2; const lensX=x0+w*0.28, mlaX=x0+w*0.62, senX=x0+w*0.82;
-    // scene point (left)
-    const p=[x0+w*0.06, cy-h*0.18];
-    ctx.save();
-    // main lens
-    ctx.strokeStyle='#bcd2ff'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(lensX,cy,4,h*0.32,0,0,7); ctx.stroke();
-    // microlens array
-    ctx.strokeStyle='#8fe6c8'; ctx.lineWidth=1.5; for(let i=-3;i<=3;i++){ ctx.beginPath(); ctx.ellipse(mlaX,cy+i*h*0.1,2.5,h*0.045,0,0,7); ctx.stroke(); }
-    // sensor
-    ctx.strokeStyle='#cdd7e2'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(senX,cy-h*0.36); ctx.lineTo(senX,cy+h*0.36); ctx.stroke();
-    // rays: point -> across main lens -> converge to one microlens -> spread to sensor pixels (angles)
-    const mlY=cy-h*0.05;
-    [-1,0,1].forEach(k=>{ const lp=[lensX, cy+k*h*0.26];
-      ctx.strokeStyle='rgba(120,200,255,0.6)'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.lineTo(lp[0],lp[1]); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(lp[0],lp[1]); ctx.lineTo(mlaX,mlY); ctx.stroke();
-      ctx.strokeStyle='rgba(255,207,92,0.7)'; ctx.beginPath(); ctx.moveTo(mlaX,mlY); ctx.lineTo(senX, mlY + k*h*0.12); ctx.stroke(); });
-    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(p[0],p[1],3,0,7); ctx.fill();
-    ctx.fillStyle='#9fb0c3'; ctx.font='9px sans-serif'; ctx.textAlign='center';
-    ctx.fillText('main lens',lensX,y0+h-6); ctx.fillText('microlenses',mlaX,y0+12); ctx.fillText('sensor',senX,y0+h-6);
-    ctx.textAlign='left'; ctx.fillStyle='#cfe0ea'; ctx.font='10px sans-serif'; ctx.fillText('capture: each microlens records ray DIRECTION', x0+6, y0+h-h*0.02-2);
-    ctx.restore();
-  }
-
-  // ---------- interaction ----------
-  let drag=false;
-  function toUV(cx,cy){ const {rx,ry,rw,rh}=photoRect(); return [ (cx-rx)/rw*2-1, (cy-ry)/rh*2-1, rx,ry,rw,rh ]; }
-  cv.addEventListener('pointerdown',e=>{ drag=true; handle(e); });
-  cv.addEventListener('pointermove',e=>{ if(drag) handle(e); });
-  window.addEventListener('pointerup',()=>drag=false);
-  function handle(e){ const r=cv.getBoundingClientRect(); const cx=e.clientX-r.left, cy=e.clientY-r.top;
-    const {rx,ry,rw,rh}=photoRect(); if(cx<rx||cx>rx+rw||cy<ry||cy>ry+rh) return;
-    if(S.mode==='view'){ S.u=Math.max(-1,Math.min(1,(cx-rx)/rw*2-1)); S.v=Math.max(-1,Math.min(1,(cy-ry)/rh*2-1)); }
-    else if(S.mode==='refocus'){ // click to refocus: pick front-most layer under the point
-      const lx=Math.floor((cx-rx)/rw*CW), ly=Math.floor((cy-ry)/rh*CH);
-      let s=0.0; try{ const a=fg.getContext('2d').getImageData(lx,ly,1,1).data[3];
-        const b=mid.getContext('2d').getImageData(lx,ly,1,1).data[3];
-        s = a>20?LAYERS[2].d : b>20?LAYERS[1].d : 0.0; }catch(err){}
-      S.foc=s; $('foc').value=Math.round(s/1.2*100); $('focV').textContent=s>0.8?'back':s>0.2?'mid':'front';
-    }
-  }
-
-  // ---------- draw ----------
-  function draw(now){
-    ctx.clearRect(0,0,W,H);
-    const {rx,ry,rw,rh}=photoRect();
-    if(S.mode==='refocus'){ drawRefocus(S.foc,rx,ry,rw,rh); frameBorder(rx,ry,rw,rh,'reconstructed · focus '+(S.foc<0.2?'front':S.foc<0.8?'mid':'back')); }
-    else if(S.mode==='view'){ drawView(S.u,S.v,rx,ry,rw,rh,'view'); frameBorder(rx,ry,rw,rh,'one sub-aperture · viewpoint ('+S.u.toFixed(2)+','+S.v.toFixed(2)+')');
-      // sub-aperture pad
-      const pw=64,px=rx+rw-pw-8,py=ry+8; ctx.save(); ctx.fillStyle='rgba(10,14,21,0.6)'; ctx.fillRect(px,py,pw,pw); ctx.strokeStyle='rgba(120,160,200,0.6)'; ctx.strokeRect(px,py,pw,pw);
-      ctx.fillStyle='#37d6a0'; ctx.beginPath(); ctx.arc(px+pw/2+S.u*pw*0.4, py+pw/2+S.v*pw*0.4,4,0,7); ctx.fill(); ctx.restore(); }
-    else if(S.mode==='allfocus'){ drawView(0,0,rx,ry,rw,rh,'view'); frameBorder(rx,ry,rw,rh,'all-in-focus (extended depth of field)'); }
-    else if(S.mode==='depth'){ drawView(0,0,rx,ry,rw,rh,'depth'); frameBorder(rx,ry,rw,rh,'depth map (near = red, far = blue)'); }
-    else if(S.mode==='grid'){ const N=S.views, gap=6; const tw=(rw-(N-1)*gap)/N, th=tw*2/3;
-      for(let iu=0;iu<N;iu++) for(let iv=0;iv<N;iv++){ const half=(N-1)/2; const u=(iu-half)/half, v=(iv-half)/half;
-        const tx=rx+iu*(tw+gap), ty=ry+iv*(th+gap); drawView(u,v,tx,ty,tw,th,'view');
-        ctx.strokeStyle='rgba(80,100,130,0.5)'; ctx.lineWidth=1; ctx.strokeRect(tx,ty,tw,th); }
-      frameBorder(rx,ry,rw, N*th+(N-1)*gap, S.views+'×'+S.views+' sub-aperture images (the light field)'); }
-
-    if(S.showCap) drawCapture();
-    ctx.save(); ctx.fillStyle='#9fb0c3'; ctx.font='12px sans-serif'; ctx.textAlign='left';
-    ctx.fillText('one capture → refocus · reposition · depth', rx, ry+rh+22); ctx.restore();
-  }
-
-  let last=performance.now();
-  function frame(now){ const dt=Math.min(0.05,(now-last)/1000); last=now;
-    if(S.auto){ S.phase=(S.phase+dt*0.25)%1; const t=(Math.sin(S.phase*Math.PI*2)+1)/2;
-      if(S.mode==='refocus'){ S.foc=t*1.2; $('foc').value=Math.round(t*100); }
-      else if(S.mode==='view'){ S.u=Math.cos(S.phase*Math.PI*2)*0.9; S.v=Math.sin(S.phase*Math.PI*2)*0.9; } }
-    draw(now); requestAnimationFrame(frame); }
-  requestAnimationFrame(frame);
-})();
+ left.lb.userData.set(`Synchronised frames, ${net.length} cameras`,'bar = blending weight for the picked pixel · ring = where it projects');
+ right.lb.userData.set(['Focal-plane blend','Plane-sweep novel view','Plane-sweep depth map (near bright)','Ground truth from the virtual camera'][P.mode],`virtual camera ${P.follow?'following your head':`azimuth ${P.az}°, elevation ${P.el}°, ${P.dist.toFixed(2)} m`}`)}
+/* ---------- state changes ---------- */
+let dirty=true,netDirty=true,calDirty=true,capDirty=true;
+const LIM={focus:[.5,4],ang:[5,90],az:[-180,180],el:[-5,60],dist:[.8,3],cal:[0,100],beta:[0,60],planes:[8,64]};
+function set(k,v){if(LIM[k])v=Math.max(LIM[k][0],Math.min(LIM[k][1],typeof v==='number'?+v.toFixed(3):v));if(k==='az'&&(v<=-180||v>=180))v=((v+540)%360)-180;P[k]=v;
+ if(k==='layout'){netDirty=true}if(k==='cal'||k==='col')calDirty=true;dirty=true;syncUI()}
+function syncUI(){const f=(id,v,t)=>{const el=$('#'+id);if(document.activeElement!==el)el.value=v;const o=$('#o'+id[0].toUpperCase()+id.slice(1));if(o)o.textContent=t};
+ f('focus',P.focus,P.focus.toFixed(2)+' m');f('ang',P.ang,P.ang+'°');f('beta',P.beta,P.beta===0?'0 (equal)':P.beta);f('planes',P.planes,P.planes);
+ f('az',P.az,P.az+'°');f('el',P.el,P.el+'°');f('dist',P.dist,P.dist.toFixed(2)+' m');f('cal',P.cal,P.cal?`${(P.cal/100*20).toFixed(0)} mm, ${(P.cal/100*1.5).toFixed(2)}°`:'perfect');
+ $('#layout').value=P.layout;$('#mode').value=P.mode;$('#follow').checked=P.follow;$('#col').checked=P.col;$('#rays').checked=P.rays;$('#anim').checked=P.anim;$('#robust').checked=P.robust;$('#robust').checked=P.robust;
+ rays.visible=dots.visible=xMark.visible=P.rays;for(const id of['az','el','dist'])$('#'+id).disabled=P.follow}
+for(const id of['focus','ang','beta','planes','az','el','dist','cal'])$('#'+id).addEventListener('input',e=>set(id,+e.target.value));
+$('#layout').onchange=e=>set('layout',e.target.value);$('#mode').onchange=e=>set('mode',+e.target.value);
+for(const id of['follow','col','rays','anim','robust'])$('#'+id).onchange=e=>set(id,e.target.checked);
+$('#snap').onchange=e=>{const i=e.target.value;if(i==='')return;const p=net[+i].cam.position.clone().sub(TGT);const d=p.length();
+ P.dist=Math.max(.8,Math.min(3,d));P.el=Math.round(Math.asin(p.y/d)*180/Math.PI);P.az=Math.round(Math.atan2(p.x,p.z)*180/Math.PI);P.follow=false;e.target.value='';set('az',P.az)};
+$('#bReset').onclick=()=>{Object.assign(P,{robust:true,mode:1,focus:1.5,ang:35,beta:12,planes:64,az:14,el:14,dist:1.5,follow:false,cal:0,col:false});P.sel.set(0,0);calDirty=true;dirty=true;syncUI()};
+/* ---------- input ---------- */
+const cv=renderer.domElement;cv.tabIndex=0;const mouse=new THREE.Vector2();let mouseIn=false,down=null;
+const visible=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true};
+function firstHit(ray){rc.ray.copy(ray);rc.far=30;return rc.intersectObjects(pickables.filter(visible),false)[0]||null}
+function select(ray,src){const h=firstHit(ray);if(h&&h.object.userData.act)h.object.userData.act(src,h)}
+const setMouse=e=>{const r=cv.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);mouseIn=true};
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{if(e.button>0)return;setMouse(e);try{cv.focus({preventScroll:true})}catch(_){}down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,drag:false};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{setMouse(e);if(!down)return;const dx=e.clientX-down.lx,dy=e.clientY-down.ly;down.lx=e.clientX;down.ly=e.clientY;
+ if(down.drag||Math.hypot(e.clientX-down.x,e.clientY-down.y)>8){down.drag=true;yaw-=dx*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-dy*.005))}});
+cv.addEventListener('pointerup',e=>{if(!down)return;const d=down;down=null;setMouse(e);if(!d.drag&&!renderer.xr.isPresenting){camera.updateMatrixWorld();rc.setFromCamera(mouse,camera);select(rc.ray.clone(),'mouse')}});
+cv.addEventListener('pointercancel',()=>{down=null});cv.addEventListener('pointerleave',()=>{if(!down)mouseIn=false});
+const keys={};addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName))return;keys[e.code]=true;if(e.key==='['||e.key==='-')set('focus',P.focus-.05);if(e.key===']'||e.key==='=')set('focus',P.focus+.05)});
+addEventListener('keyup',e=>{keys[e.code]=false});
+const ctrls=[],rotM=new THREE.Matrix4();
+for(let i=0;i<2;i++){const c=renderer.xr.getController(i);user.add(c);const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0xffffff}));line.scale.z=4;c.add(line);c.userData.line=line;
+ c.addEventListener('selectstart',()=>select(ctrlRay(c),c));ctrls.push(c)}
+function ctrlRay(c){rotM.identity().extractRotation(c.matrixWorld);const r=new THREE.Ray();r.origin.setFromMatrixPosition(c.matrixWorld);r.direction.set(0,0,-1).applyMatrix4(rotM);return r}
+const xrst=$('#xrst');
+if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{xrst.textContent=ok?'Headset available. Press Enter VR; point a controller at the right monitor to pick a pixel, and use this panel for the settings.':'No headset detected. Everything works on desktop; for VR, open the page in a headset browser.'}).catch(()=>{xrst.textContent='WebXR is blocked in this frame. Desktop works; for VR, host the page over HTTPS and open it in a headset browser.'});
+else xrst.textContent='This browser has no WebXR. Desktop works; for VR, open the page in a headset browser such as Meta Quest Browser.';
+$('#bVR').onclick=async()=>{const cur=renderer.xr.getSession();if(cur){cur.end();return}
+ try{if(!navigator.xr)throw{name:'NoWebXR'};const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);
+  $('#bVR').textContent='Exit VR';xrst.textContent='Presenting in the headset.';s.addEventListener('end',()=>{$('#bVR').textContent='Enter VR';xrst.textContent='Headset session ended.';camera.position.set(0,1.6,0);size()})}
+ catch(e){xrst.textContent=`The headset session could not start here (${e.name||'error'}). Desktop works; for VR, host the page over HTTPS and open it in a headset browser.`}};
+/* ---------- loop ---------- */
+function size(){if(renderer.xr.isPresenting)return;const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(view);size();syncUI();
+let last=now(),simT=0,lastRead=0;
+renderer.setAnimationLoop(()=>{const t=now(),dt=Math.min(.05,(t-last)/1000);last=t;const xr=renderer.xr.isPresenting;
+ $('#hint').style.display=xr?'none':'';
+ if(!xr){camera.rotation.set(pitch,yaw,0);const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+  if(f||s){const sp=1.4*dt;user.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp;user.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp}}
+ if(netDirty){buildNet();netDirty=false;calDirty=true;capDirty=true}
+ if(calDirty){updateCalib();calDirty=false;dirty=true}
+ if(P.anim){simT+=dt;place(simT);capDirty=true}
+ if(capDirty){capture();capDirty=false;dirty=true}
+ if(P.follow||(P.mode===3&&P.anim))dirty=true;
+ if(dirty){reconstruct();updateRays();dirty=false;if(t-lastRead>150||!P.anim){readout();lastRead=t}}
+ for(const o of pickables)if(o.material.emissive)o.material.emissive.setHex(0);let hov=false;
+ const rs=[];if(xr)for(const c of ctrls)rs.push(ctrlRay(c));else if(mouseIn&&!(down&&down.drag)){rc.setFromCamera(mouse,camera);rs.push(rc.ray.clone())}
+ rs.forEach((r,i)=>{const h=firstHit(r);if(xr)ctrls[i].userData.line.scale.z=h?h.distance:4;if(h&&h.object.userData.act){hov=true;if(h.object.material.emissive)h.object.material.emissive.setHex(0x333333)}});
+ cv.style.cursor=down&&down.drag?'grabbing':hov?'pointer':'grab';
+ renderer.render(scene,camera)});
+}
+}
 </script>
 </body>
 </html>
